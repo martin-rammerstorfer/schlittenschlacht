@@ -1,11 +1,13 @@
-// Kleine MQTT-Verbindung über WebSocket. Öffentliche Vermittler leiten Nachrichten zwischen Gastgeber und Handys weiter.
+// Verbindung zwischen Gastgeber und Handys. Mehrere Wege laufen gleichzeitig, der erste funktionierende gewinnt:
+// Firebase (falls eingetragen), Direktverbindung per WebRTC, öffentliche MQTT-Vermittler, Tabs im selben Browser.
+const FIREBASE = '';
 const params = new URLSearchParams(location.search);
 const BROKERS = params.get('broker') ? [params.get('broker')] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder(), str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b] };
 const pre = room => 'schneeballschlacht-w26/' + room;
 
 class Mqtt {
-  constructor(url, sub, onmsg, onstate) { Object.assign(this, { url, sub, onmsg, onstate, up: false, closed: false, wait: 1000, active: 0 }); this.open() }
+  constructor(url, sub, onmsg, onstate) { Object.assign(this, { kind: 'MQTT', url, sub, onmsg, onstate, up: false, closed: false, wait: 1000, active: 0 }); this.open() }
   open() {
     let ws; try { ws = this.ws = new WebSocket(this.url, 'mqtt') } catch { return }
     ws.binaryType = 'arraybuffer'; this.buf = new Uint8Array(0);
@@ -32,19 +34,56 @@ class Mqtt {
 }
 // Gleiche Schnittstelle für mehrere Tabs im selben Browser.
 class Tabs {
-  constructor(sub, onmsg) { this.up = true; this.active = 0; this.sub = sub; this.ch = new BroadcastChannel('sb'); this.ch.onmessage = e => e.data[0] === sub && onmsg(JSON.parse(e.data[1]), this) }
+  constructor(sub, onmsg) { this.kind = 'Tab'; this.up = true; this.active = 0; this.ch = new BroadcastChannel('sb'); this.ch.onmessage = e => e.data[0] === sub && onmsg(JSON.parse(e.data[1]), this) }
   pub(topic, text) { this.ch.postMessage([topic, text]) } close() { this.ch.close() }
 }
-const links = (sub, on, st) => { const l = BROKERS.map(u => new Mqtt(u, sub, on, st)); if (window.BroadcastChannel) l.push(new Tabs(sub, on)); return l };
+const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e) });
+let peerLib; const loadPeer = () => peerLib ||= script('vendor/peerjs.js');
+const peerOpts = () => { const h = params.get('peer'); return { ...(h ? { host: h.split(':')[0], port: +h.split(':')[1], path: '/', secure: false } : {}), debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } } };
+const peerId = room => 'schlittenschlacht-w26-' + room;
+// Direktverbindung: Der PeerJS-Server vermittelt nur den Aufbau, danach reden die Geräte direkt miteinander.
+class PeerHost {
+  constructor(room, onmsg, onstate) { Object.assign(this, { kind: 'Direkt', up: false, active: 0, conns: new Set() }); loadPeer().then(() => this.open(room, onmsg, onstate)).catch(() => { }) }
+  open(room, onmsg, onstate) {
+    const p = this.peer = new Peer(peerId(room), peerOpts()); p.on('open', () => { this.up = true; onstate() }); p.on('disconnected', () => { this.up = this.conns.size > 0; onstate(); setTimeout(() => !p.destroyed && p.reconnect(), 1500) });
+    p.on('error', e => { if (e.type === 'unavailable-id') { p.destroy(); setTimeout(() => this.open(room, onmsg, onstate), 2500) } });
+    p.on('connection', c => { c.on('open', () => { this.conns.add(c); c.send('{"t":"h"}') }); c.on('data', d => { try { onmsg(JSON.parse(d), this) } catch { } }); const bye = () => this.conns.delete(c); c.on('close', bye); c.on('error', bye) });
+  }
+  pub(_, text) { for (const c of this.conns) if (c.open && (c.dataChannel?.bufferedAmount || 0) < 40000) c.send(text) }
+}
+class PeerGuest {
+  constructor(room, onmsg) { this.kind = 'Direkt'; this.closed = false; loadPeer().then(() => this.open(room, onmsg)).catch(() => { }) }
+  open(room, onmsg) {
+    if (this.closed) return; const p = this.peer = new Peer(peerOpts()), again = () => { if (this.closed || p !== this.peer) return; this.peer = null; clearTimeout(t); p.destroy(); setTimeout(() => this.open(room, onmsg), 1200) }, t = setTimeout(() => { if (!this.c?.open) again() }, 12000);
+    p.on('open', () => { const c = this.c = p.connect(peerId(room), { serialization: 'raw', reliable: true }); c.on('data', d => { try { onmsg(JSON.parse(d), this) } catch { } }); c.on('close', again); c.on('error', again) }); p.on('error', again);
+  }
+  pub(_, text) { if (this.c?.open) this.c.send(text) } close() { this.closed = true; try { this.peer?.destroy() } catch { } }
+}
+// Firebase Realtime Database: läuft komplett über Port 443.
+let fbLib; const loadFb = () => fbLib ||= script('vendor/firebase-app-compat.js').then(() => script('vendor/firebase-database-compat.js')).then(() => { firebase.initializeApp({ databaseURL: FIREBASE }); return firebase.database() });
+class Fire {
+  constructor(room, host, onmsg, onstate) {
+    this.kind = 'Firebase'; this.up = false; this.active = 0; const start = Date.now(); loadFb().then(db => {
+      if (this.closed) return; const r = this.r = db.ref('spiel/' + room), got = (s, c) => { try { onmsg(JSON.parse(s.val()), this) } catch { } }; this.con = db.ref('.info/connected'); this.con.on('value', s => { this.up = !!s.val(); onstate?.() });
+      if (host) { this.out = r.child('d'); r.remove(); r.onDisconnect().remove(); r.child('u').on('child_added', got); r.child('u').on('child_changed', got) } else { r.child('d').on('value', got); r.child('h').on('value', got) }
+    }).catch(() => { })
+  }
+  pub(topic, text) { if (!this.r) return; if (this.out) (text === '{"t":"h"}' ? this.r.child('h').set('{"t":"h","z":' + Date.now() + '}') : this.out.set(text)); else { let c = 'x'; try { c = JSON.parse(text).c } catch { } this.r.child('u/' + c).set(text) } }
+  close() { this.closed = true; this.r?.child('d').off(); this.r?.child('h').off(); this.con?.off() }
+}
 
 export function hostNet(room, onmsg, onstate) {
-  const all = links(pre(room) + '/u', (m, l) => { l.active = performance.now(); onmsg(m) }, () => onstate(all?.filter(l => l.up && l.url).length || 0)), top = pre(room) + '/d', now = () => performance.now();
+  const all = [], now = () => performance.now(), st = () => onstate(all.filter(l => l.up && l.kind !== 'Tab').map(l => l.kind)), on = (m, l) => { l.active = now(); onmsg(m) }, top = pre(room) + '/d';
+  if (FIREBASE) all.push(new Fire(room, true, on, st)); all.push(new PeerHost(room, on, st)); for (const u of BROKERS) all.push(new Mqtt(u, pre(room) + '/u', on, st)); if (window.BroadcastChannel) all.push(new Tabs(pre(room) + '/u', on));
   setInterval(() => { for (const l of all) if (l.up) l.pub(top, '{"t":"h"}') }, 1000);
-  return { send(m) { let s; for (const l of all) if (l.up && l.active && now() - l.active < 20000) l.pub(top, s ||= JSON.stringify(m)) }, count: () => all.filter(l => l.up && l.url).length };
+  return { send(m) { let s; for (const l of all) if (l.up && l.active && now() - l.active < 20000) l.pub(top, s ||= JSON.stringify(m)) } };
 }
 export function guestNet(room, onmsg, onlink) {
-  let all, best = null, last = 0; const top = pre(room) + '/u';
-  const start = () => { best = null; all = links(pre(room) + '/d', (m, l) => { if (!best) { best = l; for (const o of all) if (o !== l) o.close(); onlink(true) } if (l !== best) return; last = performance.now(); onmsg(m) }) };
+  let all = [], best = null, last = 0; const top = pre(room) + '/u';
+  const start = () => {
+    best = null; const mine = all = [], on = (m, l) => { if (all !== mine) return; if (!best) { best = l; for (const o of all) if (o !== l) o.close(); onlink(true, l.kind) } if (l !== best) return; last = performance.now(); onmsg(m) };
+    if (FIREBASE) all.push(new Fire(room, false, on)); all.push(new PeerGuest(room, on)); for (const u of BROKERS) all.push(new Mqtt(u, pre(room) + '/d', on)); if (window.BroadcastChannel) all.push(new Tabs(pre(room) + '/d', on));
+  };
   start(); setInterval(() => { if (best && performance.now() - last > 7000) { onlink(false); best.close(); start() } }, 1500);
   return { send(m) { best?.pub(top, JSON.stringify(m)) } };
 }
