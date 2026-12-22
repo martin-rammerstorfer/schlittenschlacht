@@ -15,7 +15,10 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--night);color:var(--snow);font:600 17px/1.4 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 h1,h2,.big,button,.num{font-family:Lilita,Figtree,sans-serif;font-weight:400}
-h1{margin:0;font-size:clamp(38px,11.5vw,92px);line-height:.95;color:var(--snow);text-shadow:0 4px 0 var(--red),0 12px 30px #0008;transform:rotate(-2deg)}
+h1{margin:0;font-size:clamp(34px,10.4vw,92px);line-height:.95;color:var(--snow);text-shadow:0 4px 0 var(--red),0 12px 30px #0008;transform:rotate(-2deg)}
+h1 span{display:inline-block;animation:sway 2.4s infinite ease-in-out;animation-delay:calc(var(--i)*-.17s)}
+@keyframes sway{0%,100%{transform:translateY(5%) rotate(-2.5deg)}50%{transform:translateY(-7%) rotate(2.5deg)}}
+@media(prefers-reduced-motion:reduce){h1 span{animation:none}}
 [hidden]{display:none!important}
 button{border:0;cursor:pointer;white-space:nowrap;min-width:max-content;line-height:1.15;color:inherit;background:none;padding:0;font-size:20px}
 button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
@@ -53,6 +56,7 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #fire{right:calc(18px + var(--r));bottom:calc(26px + var(--b));width:128px;height:128px;background:var(--red);box-shadow:0 7px 0 #97131a,0 12px 28px #0007}
 #fire:active,#fire.on{transform:translateY(4px);box-shadow:0 3px 0 #97131a}
 #fire.empty{filter:grayscale(.8)}
+#fire.bomb{background:#23160f;box-shadow:0 0 0 6px #ff8a3d,0 12px 28px #0007;animation:fuse .5s infinite alternate}@keyframes fuse{to{box-shadow:0 0 0 11px #ffc83d,0 12px 28px #0007}}
 #fire svg{width:62px}
 #ammo{position:absolute;bottom:15px;display:flex;gap:4px}#ammo i{width:11px;height:11px;border-radius:3px;background:#fff3}#ammo i.on{background:#fff}
 #turbo{right:calc(162px + var(--r));bottom:calc(18px + var(--b));width:80px;height:80px;background:conic-gradient(var(--gold) calc(var(--k,1)*360deg),#7a6a3a 0);color:var(--ink);box-shadow:0 5px 0 #a87a10,0 10px 24px #0007}
@@ -75,7 +79,7 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #qr{position:absolute;left:2vw;bottom:2.4vh;background:var(--snow);color:var(--ink);border-radius:2vh;padding:1.6vh;width:27vh;text-align:center;font-size:1.9vh;line-height:1.3;transition:none}
 #qr canvas{width:100%;display:block;image-rendering:pixelated}
 #qr .big{font-size:4.6vh;line-height:1.05;letter-spacing:.08em}
-#qr .url{overflow-wrap:anywhere}#link{font-size:.8em;color:#4b5a8f}
+#qr .url{overflow-wrap:anywhere}#link{font-size:.8em;color:#c4161e}#link:empty{display:none}
 #beamer.lobby #qr{left:7vw;bottom:auto;top:50%;transform:translateY(-50%);width:min(58vh,40vw);font-size:2.6vh;padding:2.4vh}
 #beamer.lobby #qr .big{font-size:7vh}
 #beamer.lobby::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0d144033,#0d1440cc 50%)}
@@ -129,14 +133,14 @@ h2{margin:0;font-size:34px;line-height:1.05}
 <section id="beamer" hidden>
   <div id="clock" class="num"></div>
   <div id="board"></div>
-  <div id="lobby"><h1>Schlittenschlacht</h1><p>QR-Code scannen, Weihnachtsmann aussuchen und Geschenke in die leuchtenden Kamine werfen.</p><div id="who"></div><button class="main" id="begin">Runde starten</button></div>
-  <div id="qr"><canvas></canvas><div class="big" id="qrCode"></div><div class="url" id="qrUrl"></div><div id="link">Verbinde …</div></div>
+  <div id="lobby"><h1>Schlittenschlacht</h1><div id="who"></div><button class="main" id="begin">Runde starten</button></div>
+  <div id="qr"><canvas></canvas><div class="big" id="qrCode"></div><div class="url" id="qrUrl"></div><div id="link"></div></div>
   <div id="feed"></div>
   <div id="tools"><button class="quiet" id="mePlay">Hier mitspielen</button><button class="quiet" id="snd">Ton aus</button><button class="quiet" id="full">Vollbild</button></div>
 </section>
 
 <section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=124944"></script>
 </body>
 </html>

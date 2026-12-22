@@ -1,7 +1,7 @@
 // Verbindung zwischen Gastgeber und Handys. Mehrere Wege laufen gleichzeitig, der erste funktionierende gewinnt:
 // Firebase (falls eingetragen), Direktverbindung per WebRTC, öffentliche MQTT-Vermittler, Tabs im selben Browser.
-const FIREBASE = '';
 const params = new URLSearchParams(location.search);
+const FIREBASE = params.get('fb') || '';
 const BROKERS = params.get('broker') ? [params.get('broker')] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder(), str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b] };
 const pre = room => 'schneeballschlacht-w26/' + room;
@@ -65,11 +65,11 @@ class Fire {
   constructor(room, host, onmsg, onstate) {
     this.kind = 'Firebase'; this.up = false; this.active = 0; const start = Date.now(); loadFb().then(db => {
       if (this.closed) return; const r = this.r = db.ref('spiel/' + room), got = (s, c) => { try { onmsg(JSON.parse(s.val()), this) } catch { } }; this.con = db.ref('.info/connected'); this.con.on('value', s => { this.up = !!s.val(); onstate?.() });
-      if (host) { this.out = r.child('d'); r.remove(); r.onDisconnect().remove(); r.child('u').on('child_added', got); r.child('u').on('child_changed', got) } else { r.child('d').on('value', got); r.child('h').on('value', got) }
+      if (host) { this.out = r.child('d'); r.remove(); r.onDisconnect().remove(); r.child('u').on('child_added', got); r.child('u').on('child_changed', got) } else { r.child('d').on('value', got); r.child('h').on('value', got); r.child('r').on('value', got) }
     }).catch(() => { })
   }
-  pub(topic, text) { if (!this.r) return; if (this.out) (text === '{"t":"h"}' ? this.r.child('h').set('{"t":"h","z":' + Date.now() + '}') : this.out.set(text)); else { let c = 'x'; try { c = JSON.parse(text).c } catch { } this.r.child('u/' + c).set(text) } }
-  close() { this.closed = true; this.r?.child('d').off(); this.r?.child('h').off(); this.con?.off() }
+  pub(topic, text) { if (!this.r) return; if (this.out) (text === '{"t":"h"}' ? this.r.child('h').set('{"t":"h","z":' + Date.now() + '}') : text.startsWith('{"t":"r"') ? this.r.child('r').set(text) : this.out.set(text)); else { let c = 'x'; try { c = JSON.parse(text).c } catch { } this.r.child('u/' + c).set(text) } }
+  close() { this.closed = true; this.r?.child('d').off(); this.r?.child('h').off(); this.r?.child('r').off(); this.con?.off() }
 }
 
 export function hostNet(room, onmsg, onstate) {
