@@ -33,6 +33,13 @@ export function resolve(p, rad = 1.6) {
   for (const c of MAP.pillars) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .001, m = c.r + rad; if (d < m) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m } }
   const d = rim(p.x, p.z); if (d > 1) { p.x /= d; p.z /= d }
 }
+// Fliegt ein Schlitten gegen Turm, Riesenrad, Weihnachtsbaum oder hohe Tannen? Liefert die Richtung, in die er abprallt.
+const TALL = MAP.trees.map((q, i) => ({ x: q.x, z: q.z, r: q.s * .8, h: ground(q.x, q.z) + q.s * (1 + (i % 5) * .06) * 5.2 })).filter(q => q.h > flyY(q.x, q.z) + LOW - .6);
+export function crash(x, y, z) {
+  for (const l of [MAP.pillars, TALL]) for (const c of l) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || .001; if (d < c.r + 1.75 && y - .6 < c.h) return [dx / d, dz / d] }
+  return null;
+}
+export const BOUNCE = 20;
 // Trifft ein Geschenk Dach, Boden oder Turm?
 export function solid(x, y, z) {
   if (y < ground(x, z)) return true;
@@ -79,6 +86,7 @@ export class Server {
   act(p, k, v) {
     const t = this.t;
     if (k === 'h') { if (t < p.hoCd) return; p.hoCd = t + CD.ho * .85; this.ev.push(['o', p.n]); return }
+    if (k === 'b') { if (t < (p.bumpCd || 0)) return; p.bumpCd = t + .8; this.ev.push(['b', p.n]); return }
     if (this.phase !== 'play' || p.spin > t) return;
     if (k === 't') { if (t < p.turboCd) return; p.turboCd = t + CD.turbo * .85; p.turbo = t + 1.8; this.ev.push(['t', p.n]); return }
     if (k !== 'a' || v.length < 3 || t < p.cd || p.gifts < 1) return;
@@ -143,7 +151,7 @@ export class Server {
     if (t > ai.t || ai.h < 0 || this.ch[ai.h] > t) { let best = -1, bs = 1e9; MAP.houses.forEach((b, i) => { if (this.ch[i] > t) return; const s = Math.hypot(b.cx - p.x, b.cz - p.z) * (this.gold === i ? .4 : 1) + Math.random() * 26; if (s < bs) { bs = s; best = i } }); ai.h = best; ai.t = t + 5 }
     const b = MAP.houses[ai.h], w = b ? Math.atan2(b.cx - p.x, b.cz - p.z) : p.yaw + .5, d = b ? Math.hypot(b.cx - p.x, b.cz - p.z) : 99, spin = p.spin > t;
     if (!spin) p.yaw += clamp(angDiff(w, p.yaw), -1.9 * dt, 1.9 * dt); const sp = spin ? 4 : p.slow > t ? 5 : p.turbo > t ? TURBO * .8 : d < 10 ? 6 : SPEED * .78, ox = p.x, oz = p.z;
-    p.x += Math.sin(p.yaw) * sp * dt; p.z += Math.cos(p.yaw) * sp * dt; if (p.kx || p.kz) { p.x += p.kx * dt; p.z += p.kz * dt; const f = Math.exp(-FLOW * dt); p.kx *= f; p.kz *= f; if (Math.hypot(p.kx, p.kz) < 1) p.kx = p.kz = 0 } resolve(p); p.vx = (p.x - ox) / dt; p.vz = (p.z - oz) / dt; p.moved = t;
+    p.x += Math.sin(p.yaw) * sp * dt; p.z += Math.cos(p.yaw) * sp * dt; if (!spin && t > (p.bumpCd || 0)) { const n = crash(p.x, p.y, p.z); if (n) { p.kx = n[0] * BOUNCE * .7 - n[1] * 10; p.kz = n[1] * BOUNCE * .7 + n[0] * 10; p.bumpCd = t + 3; this.ev.push(['b', p.n]) } } if (p.kx || p.kz) { p.x += p.kx * dt; p.z += p.kz * dt; const f = Math.exp(-FLOW * dt); p.kx *= f; p.kz *= f; if (Math.hypot(p.kx, p.kz) < 1) p.kx = p.kz = 0 } resolve(p); p.vx = (p.x - ox) / dt; p.vz = (p.z - oz) / dt; p.moved = t;
     if (spin || t < ai.f) return; ai.f = t + 1 + Math.random() * 1.1; const f = { x: p.x, y: p.y + .6, z: p.z }, r = e => (Math.random() - .5) * 2 * e;
     if (Math.random() < .3) for (const q of this.P.values()) { const e = Math.hypot(q.x - p.x, q.z - p.z); if (q !== p && q.prot < t && e < 20 && Math.abs(angDiff(Math.atan2(q.x - p.x, q.z - p.z), p.yaw)) < .8) { const T = flight(e); return this.act(p, 'a', lob(f, { x: q.x + q.vx * T * .7 + r(2), y: q.y + .6, z: q.z + q.vz * T * .7 + r(2) }, T)) } }
     if (b && d < 21 && Math.abs(angDiff(w, p.yaw)) < .9) { const T = flight(d); this.act(p, 'a', lob(f, { x: b.cx + r(1.7), y: b.cy, z: b.cz + r(1.7) }, T)) } else if (Math.random() < .04) this.act(p, 'h', []); else if (d > 30 && Math.random() < .2) this.act(p, 't', []);
