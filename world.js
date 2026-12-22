@@ -1,6 +1,6 @@
 // 3D-Welt, Figuren und Effekte.
 import * as THREE from 'three';
-import { ITEMS, MAP, ground, flyY, rng, smooth } from './sim.js?v=130355';
+import { ITEMS, MAP, ground, flyY, rng, smooth } from './sim.js?v=130916';
 const C = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const geo = { box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.SphereGeometry(1, 14, 10), dot: new THREE.OctahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 1, 8), cyl: new THREE.CylinderGeometry(1, 1, 1, 10), cap: new THREE.CapsuleGeometry(1, 1, 4, 10), dome: new THREE.SphereGeometry(1, 14, 7, 0, 6.2832, 0, 1.571), ring: new THREE.TorusGeometry(1, .28, 8, 16), noodle: new THREE.TorusGeometry(1, .17, 5, 12), hoop: new THREE.TorusGeometry(1, .028, 6, 36) };
 geo.prism = (() => { const g = new THREE.BufferGeometry(), a = [-1, 0, 1], b = [1, 0, 1], c = [1, 0, -1], d = [-1, 0, -1], e = [-1, 1, 0], f = [1, 1, 0], v = [a, b, f, a, f, e, c, d, e, c, e, f, b, c, f, d, a, e, a, d, c, a, c, b].flat(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g })();

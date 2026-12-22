@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=130355';
-import { World, SKINS, skinPictures } from './world.js?v=130355';
-import { hostNet, guestNet } from './net.js?v=130355';
-import * as snd from './audio.js?v=130355';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=130916';
+import { World, SKINS, skinPictures } from './world.js?v=130916';
+import { hostNet, guestNet } from './net.js?v=130916';
+import * as snd from './audio.js?v=130916';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
@@ -106,7 +106,7 @@ function step(dt) {
 }
 /* ---------- Zuschauen am Beamer: Name antippen folgt, Pfeile wechseln, Ziehen und Mausrad bewegen, Esc zurück ---------- */
 let tod = 0; const view = { n: 0, free: false, a: 0, up: .5, d: 15, x: 0, z: 0 }, follow = n => Object.assign(view, { n, free: false, a: 0, up: .5, d: 15 }), auto = () => { view.n = 0; view.free = false; chaseT = 0 }, watching = () => host && !playing && !lobby && $('join').hidden && !G.end;
-$('tod').onclick = () => { tod = (tod + 1) % 3; $('tod').textContent = ['Nacht', 'Mitternacht', 'Tag'][tod] };
+$('tod').onclick = () => { tod = 1 - tod; $('todT').textContent = ['Nacht', 'Mitternacht'][tod]; $('tod').classList.toggle('late', !!tod) };
 $('board').addEventListener('pointerdown', e => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) view.n === n ? auto() : follow(n) });
 function loosen() { if (view.n || view.free) return; const dx = camP.x - camL.x, dz = camP.z - camL.z; Object.assign(view, { free: true, x: camL.x, z: camL.z, a: Math.atan2(dx, dz), d: clamp(camP.distanceTo(camL), 14, 150), up: clamp(Math.atan2(camP.y - camL.y, Math.hypot(dx, dz)), .15, 1.4) }) }
 {

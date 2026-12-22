@@ -1,5 +1,5 @@
 // Spielregeln, Dorfkarte und Bots. Die Regeln laufen nur beim Gastgeber, die Karte nutzen alle.
-export const BX = 142, BZ = 96, GRAV = 16, ROUND = 150, SACK = 5;
+export const BX = 142, BZ = 96, GRAV = 16, ROUND = 40, SACK = 5;
 export const CD = { a: .45, turbo: 7, ho: 1.1 };
 export const SPEED = 15, TURBO = 26, FLING = 34, FLOW = 2.1; // FLING: Wucht beim Wegschleudern, FLOW: wie schnell sie nachlässt
 export function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
@@ -61,7 +61,7 @@ const num = v => Number.isFinite(v) ? v : 0, r2 = a => Math.round(a * 100) / 100
 
 export class Server {
   constructor() {
-    Object.assign(this, { t: 0, P: new Map(), by: new Map(), shots: [], ev: [], nid: 1, sid: 1, phase: 'play', end: ROUND, fill: 6, old: new Map(), dirty: true, winners: [], gold: -1, goldAt: 14 });
+    Object.assign(this, { t: 0, P: new Map(), by: new Map(), shots: [], ev: [], nid: 1, sid: 1, phase: 'play', end: ROUND, fill: 6, old: new Map(), dirty: true, winners: [], gold: -1, goldAt: 7 });
     this.ch = MAP.houses.map(() => 0); this.cookies = Array.from({ length: ITEMS }, () => this.cookie());
   }
   cookie(delay = 0) { const a = Math.random() * 6.283, q = Math.random(), c = { x: 0, z: 0, at: this.t + delay, k: LOOT.find(l => q < l[0])[1] }; for (let i = 0; i < 9; i++) { const d = 10 + Math.random() * 78; c.x = Math.sin(a + i) * d * 1.45; c.z = Math.cos(a + i) * d; if (MAP.pillars.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + 3)) break } return c }
@@ -105,8 +105,8 @@ export class Server {
   step(dt) {
     this.t += dt; const t = this.t;
     if (t > this.end) {
-      if (this.phase === 'play') { this.phase = 'end'; this.end = t + 13; this.shots = []; this.winners = [...this.P.values()].sort((a, b) => b.score - a.score).slice(0, 5).map(p => [p.n, p.name, p.score, p.col, p.del, p.skin]) }
-      else { this.phase = 'play'; this.end = t + ROUND; this.old.clear(); this.ch.fill(0); this.gold = -1; this.goldAt = t + 14; for (const p of this.P.values()) { p.score = 0; p.del = 0; this.place(p) } }
+      if (this.phase === 'play') { this.phase = 'end'; this.end = t + 8; this.shots = []; this.winners = [...this.P.values()].sort((a, b) => b.score - a.score).slice(0, 5).map(p => [p.n, p.name, p.score, p.col, p.del, p.skin]) }
+      else { this.phase = 'play'; this.end = t + ROUND; this.old.clear(); this.ch.fill(0); this.gold = -1; this.goldAt = t + 7; for (const p of this.P.values()) { p.score = 0; p.del = 0; this.place(p) } }
     }
     if (t > this.goldAt && this.phase === 'play') { if (this.gold < 0) { this.gold = Math.floor(Math.random() * this.ch.length); this.ch[this.gold] = 0; this.goldAt = t + 18; this.ev.push(['G', this.gold]) } else { this.gold = -1; this.goldAt = t + 11 } }
     for (const p of [...this.P.values()]) {

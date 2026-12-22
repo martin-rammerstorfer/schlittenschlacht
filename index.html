@@ -88,8 +88,10 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #who{display:flex;flex-wrap:wrap;gap:1vh;font-size:2.4vh}#who span{background:#0c1338b0;border-radius:1vh;padding:.4vh 1.4vh}
 #feed{position:absolute;left:0;right:0;bottom:calc(2.4vh + 62px);display:grid;justify-items:center;gap:.6vh;font-size:2.5vh;text-shadow:0 2px 6px #0a1036}
 #feed div{background:#0c1338a0;border-radius:1vh;padding:.3vh 1.6vh}
+#tod{position:absolute;left:2vw;top:2.4vh;display:flex;align-items:center;gap:.4em;font-size:clamp(20px,3.6vh,34px);padding:.45em .85em .45em .6em;border-radius:99px;background:#33439c;color:#ffe9a8;box-shadow:0 .16em 0 #1a2560,0 10px 24px #0006}#tod:hover{background:#3f51b5}#tod:active{transform:translateY(.1em)}#tod.late{background:#10173f;color:#dfe6ff;box-shadow:0 .16em 0 #060a20,0 10px 24px #0006}#tod svg{width:1.35em}#tod:not(.late) .st{display:none}#beamer.lobby #tod{left:auto;right:2vw}
 #tools{position:absolute;right:2vw;bottom:2.4vh;display:flex;gap:8px}
 @media(orientation:portrait){#beamer.lobby #qr{left:50%;top:auto;bottom:calc(2.4vh + 64px);transform:translateX(-50%);width:min(66vw,34vh);font-size:16px;padding:14px}#beamer.lobby #qr .big{font-size:40px}#lobby{left:5vw;right:5vw;top:4vh;transform:none;justify-items:center;text-align:center;gap:14px}#lobby h1{font-size:12vw}#lobby p{font-size:18px}#beamer.lobby::before{background:#0d1440a8}#board{top:calc(4vh + 11vw);width:min(80vw,360px);right:50%;transform:translateX(50%)}#qr{bottom:calc(2.4vh + 60px);width:min(34vw,24vh);font-size:12px;padding:10px}#qr .big{font-size:26px}#feed{display:none}#tools{left:2vw;justify-content:center}}
+@media(max-width:560px){#todT{display:none}#tod{padding:.45em}}
 @media(max-width:900px){#board div:nth-child(n+6){display:none}#tools .quiet{padding:9px 11px;font-size:15px}}
 @media(max-height:520px){#board div:nth-child(n+5){display:none}#lobby .main{padding:10px 24px;font-size:20px}}
 #end{background:#0d1440c4}
@@ -131,16 +133,17 @@ h2{margin:0;font-size:34px;line-height:1.05}
 </section>
 
 <section id="beamer" hidden>
+  <button id="tod" aria-label="Tageszeit umschalten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.500A9 9 0 0 1 9.500 3.500 9 9 0 1 0 20.500 14.500z"/><path class="st" d="m17 3 .8 2.200L20 6l-2.200.8L17 9l-.8-2.200L14 6l2.200-.8z"/></svg><span id="todT">Nacht</span></button>
   <div id="clock" class="num"></div>
   <div id="board"></div>
   <div id="lobby"><h1>Schlittenschlacht</h1><div id="who"></div><button class="main" id="begin">Runde starten</button></div>
   <div id="qr"><canvas></canvas><div class="big" id="qrCode"></div><div class="url" id="qrUrl"></div><div id="link"></div></div>
   <div id="feed"></div>
-  <div id="tools"><button class="quiet" id="mePlay">Hier mitspielen</button><button class="quiet" id="tod">Nacht</button><button class="quiet" id="snd">Ton aus</button><button class="quiet" id="full">Vollbild</button></div>
+  <div id="tools"><button class="quiet" id="mePlay">Hier mitspielen</button><button class="quiet" id="snd">Ton aus</button><button class="quiet" id="full">Vollbild</button></div>
 </section>
 
 <section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="main.js?v=130355"></script>
+<script type="module" src="main.js?v=130916"></script>
 </body>
 </html>
