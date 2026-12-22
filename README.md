@@ -19,3 +19,10 @@ Handy: links wischen zum Lenken, roter Knopf wirft. Laptop: Pfeiltasten, Leertas
 Der Beamer-Tab muss offen bleiben, solange gespielt wird.
 
 Fremde Teile: Three.js (MIT), qrcode-generator (MIT), Schriften Lilita One und Figtree (OFL).
+
+## Quellen
+
+- Effekte in `snd/`: [SFX Kit von Wyzowl](https://github.com/wyzowl/sfx-kit), CC0
+- `hoho.mp3`: BigSoundBank #2077 (Joseph Sardin), CC0
+- Melodien: Jingle Bells (J. L. Pierpont, 1857) und Deck the Halls (traditionell), beide gemeinfrei
+- [three.js](https://threejs.org) (MIT), [PeerJS](https://peerjs.com) (MIT), [Firebase](https://github.com/firebase/firebase-js-sdk) (Apache-2.0), qrcode-generator (MIT), Schriften Lilita One und Figtree (OFL)
