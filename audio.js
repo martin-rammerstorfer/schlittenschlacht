@@ -16,7 +16,7 @@ const fx = {
   hoho: v => sample('hoho', v), aua: v => sample('aua', v), throw: v => noise(700, 1.2, .2, .35 * v, 'bandpass', 2200), plop: v => noise(400, .8, .16, .5 * v, 'lowpass', 120), bump: v => { noise(500, .6, .35, .9 * v, 'lowpass', 90); tone(90, .3, .5 * v, 'sine', 40) },
   boom: v => { noise(420, .4, 1.1, 1.3 * v, 'lowpass', 45); tone(75, .8, .9 * v, 'sine', 26); [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, .3, .1 * v, 'triangle', 0, .12 + i * .05)) },
   score: v => [784, 988, 1319].forEach((f, i) => tone(f, .35, .2 * v, 'triangle', 0, i * .06)), gold: v => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, .5, .22 * v, 'triangle', 0, i * .07)), turbo: v => { noise(400, .8, .7, .5 * v, 'bandpass', 3000); for (let i = 0; i < 6; i++) tone(2600 + (i % 2) * 500, .12, .08 * v, 'triangle', 0, i * .08) },
-  cookie: v => [660, 880].forEach((f, i) => tone(f, .18, .2 * v, 'square', 0, i * .08)), win: v => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .5, .25 * v, 'triangle', 0, i * .14)), tick: v => tone(1200, .06, .2 * v, 'square')
+  cookie: v => [660, 880].forEach((f, i) => tone(f, .18, .2 * v, 'square', 0, i * .08)), win: v => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .5, .25 * v, 'triangle', 0, i * .14)), tick: (v, n = 0) => { tone(900 * 2 ** (n / 24), .07, .22 * v, 'square'); tone(110, .12, .5 * v, 'sine', 55) }
 };
 export function play(n, v = 1) { if (ac && on && v > .04) try { fx[n](Math.min(1, v)) } catch { } }
 // Jingle Bells (James Lord Pierpont, 1857)

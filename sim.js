@@ -158,7 +158,7 @@ export class Server {
     if (b && d < 21 && Math.abs(angDiff(w, p.yaw)) < .9) { const T = flight(d); this.act(p, 'a', lob(f, { x: b.cx + r(1.7), y: b.cy, z: b.cz + r(1.7) }, T)) } else if (Math.random() < .04) this.act(p, 'h', []); else if (d > 30 && Math.random() < .2) this.act(p, 't', []);
   }
   snap() {
-    const t = this.t, m = { t: 's', n: Math.round(t * 1000), ph: this.phase === 'play' ? 0 : 1, l: Math.max(0, Math.ceil(this.end - t)), g: this.gold, h: this.ch.map(c => c > t ? 0 : 1).join(''), k: this.cookies.map(c => c.at < t ? [Math.round(c.x), Math.round(c.z), c.k] : 0), p: [], e: this.ev };
+    const t = this.t, m = { t: 's', n: Math.round(t * 1000), ph: this.phase === 'play' ? 0 : 1, l: Math.max(0, Math.ceil(this.end - t)), le: Math.round((this.end - t) * 1000), g: this.gold, h: this.ch.map(c => c > t ? 0 : 1).join(''), k: this.cookies.map(c => c.at < t ? [Math.round(c.x), Math.round(c.z), c.k] : 0), p: [], e: this.ev };
     for (const p of this.P.values()) m.p.push([p.n, Math.round(p.x * 100), Math.round(p.z * 100), Math.round(((p.yaw % 6.2832) + 6.2832) % 6.2832 * 100), p.score, (p.spin > t ? 1 : 0) | (p.turbo > t ? 2 : 0) | (p.prot > t ? 4 : 0) | (p.shield > t ? 8 : 0) | (p.bomb ? 16 : 0) | (p.slow > t ? 32 : 0) | (p.dbl > t ? 64 : 0) | (p.tri > t ? 128 : 0), p.ep, p.gifts, p.streak, p.del, Math.round(p.h * 10)]);
     if (this.phase === 'end') m.w = this.winners; this.ev = []; return m;
   }

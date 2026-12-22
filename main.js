@@ -1,16 +1,16 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=131437';
-import { World, SKINS, skinPictures } from './world.js?v=131437';
-import { hostNet, guestNet } from './net.js?v=131437';
-import * as snd from './audio.js?v=131437';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=131722';
+import { World, SKINS, skinPictures } from './world.js?v=131722';
+import { hostNet, guestNet } from './net.js?v=131722';
+import * as snd from './audio.js?v=131722';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
 let cid = store('cid'); if (!cid) store('cid', cid = Math.random().toString(36).slice(2, 12));
 
 let world, pics = [], server = null, net = null, host = false, playing = false, wantPlay = false, joined = false, lobby = false, meN = 0, name = '', skin = 0;
-const G = { gold: -1, open: MAP.houses.map(() => 1), cookies: [], left: 0, end: 0, buf: new Map(), roster: new Map(), off: null, list: [] };
+const G = { gold: -1, open: MAP.houses.map(() => 1), cookies: [], left: 0, endT: 0, end: 0, buf: new Map(), roster: new Map(), off: null, list: [] };
 const me = { x: 0, z: 0, yaw: 0, ep: -1, v: SPEED, turbo: 0, turboCd: 0, cd: 0, spin: false, gifts: SACK, score: 0, streak: 0, acts: [], sent: 0, pend: [], stickX: 0, stickY: 0, h: 0, hv: 0 };
 const now = () => performance.now() / 1000, DELAY = .2;
 
@@ -18,7 +18,7 @@ const now = () => performance.now() / 1000, DELAY = .2;
 function receive(m) {
   if (m.t === 'r') { const ids = new Set(); for (const [n, nm, col, bot, c, sk] of m.r) { ids.add(n); G.roster.set(n, { n, name: nm, col, bot, skin: sk | 0 }); if (c === cid) meN = n } for (const n of [...G.roster.keys()]) if (!ids.has(n)) { G.roster.delete(n); G.buf.delete(n); world.drop(n); if (n === meN) meN = 0 } if (host) drawWho(); return }
   if (m.t !== 's') return; const t = m.n / 1000, o = now() - t; if (G.off === null || Math.abs(o - G.off) > 3) G.off = o; G.off = Math.min(G.off + .0008, o);
-  world.setTime(m.tz | 0); G.gold = m.g; G.open = [...m.h].map(Number); G.cookies = m.k; G.left = m.l; const was = G.end; G.end = m.ph; G.list = m.p;
+  world.setTime(m.tz | 0); G.gold = m.g; G.open = [...m.h].map(Number); G.cookies = m.k; G.left = m.l; { const e = t + (m.le ?? m.l * 1000) / 1000; G.endT = m.le === undefined && Math.abs(e - G.endT) < 1.1 ? Math.min(G.endT, e) : e } const was = G.end; G.end = m.ph; G.list = m.p;
   for (const p of m.p) {
     const b = G.buf.get(p[0]) || []; b.push({ t, x: p[1] / 100, z: p[2] / 100, w: p[3] / 100, f: p[5], ep: p[6], h: (p[10] || 0) / 10 }); if (b.length > 12) b.shift(); G.buf.set(p[0], b);
     if (p[0] === meN) { me.score = p[4]; me.spin = !!(p[5] & 1); me.boost = !!(p[5] & 2); me.prot = !!(p[5] & 4); me.shield = !!(p[5] & 8); me.bomb = !!(p[5] & 16); me.slow = !!(p[5] & 32); me.dbl = !!(p[5] & 64); me.tri = !!(p[5] & 128); if (now() - me.cd > .5 || p[7] < me.gifts) me.gifts = p[7]; me.streak = p[8]; if (me.ep !== p[6]) { me.ep = p[6]; me.x = p[1] / 100; me.z = p[2] / 100; me.yaw = p[3] / 100; me.h = me.hv = 0 } }
@@ -102,6 +102,7 @@ function step(dt) {
     if (view.free && watching()) { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), v = dt * (18 + view.d * .7), s = Math.sin(view.a), c = Math.cos(view.a); view.x = clamp(view.x + (-s * f + c * r) * v, -140, 140); view.z = clamp(view.z + (-c * f - s * r) * v, -95, 95) }
     const own = watching() && (view.free || view.n), q = own ? view.n && shown.get(view.n) : chase && shown.get(chase); let p, l; if (own && (q || view.free)) { const x = q ? q.x : view.x, z = q ? q.z : view.z, y = q ? flyY(x, z) + q.h + 1 : ground(x, z) + 6, a = q ? q.yaw + Math.PI + view.a : view.a, h = Math.cos(view.up) * view.d; l = new THREE.Vector3(x, y, z); p = new THREE.Vector3(x + Math.sin(a) * h, y + Math.sin(view.up) * view.d, z + Math.cos(a) * h) } else if (q) { const y = flyY(q.x, q.z) + q.h, s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 118, 46 + Math.sin(orbit * 1.7) * 9, Math.cos(orbit) * 84); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (own ? 9 : q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
   }
+  if (playing) clock($('time')); else if (host) clock($('clock'));
   if (!$('join').hidden) world.stageFrame(dt, $('stage').getBoundingClientRect()); else world.frame(dt, G); if ((hudT -= dt) < 0) { hudT = .15; hud() }
 }
 /* ---------- Zuschauen am Beamer: Name antippen folgt, Pfeile wechseln, Ziehen und Mausrad bewegen, Esc zurück ---------- */
@@ -131,13 +132,19 @@ function board(sorted) {
   });
   for (const [n, w] of rows) if (!sorted.some(p => p[0] === n)) { w.d.remove(); rows.delete(n) }
 }
+// Uhr: ab 15 Sekunden rot und im Sekundentakt pulsierend, ab 10 mit Hundertsteln.
+function clock(el) {
+  const left = clamp(G.endT - (now() - G.off), 0, 999), hot = left <= 15 && !G.end, txt = lobby || G.off === null ? '' : hot && left <= 10 ? left.toFixed(2).replace('.', ',') : mmss(Math.ceil(left));
+  if (el.dataset.t !== txt) { el.dataset.t = txt; while (el.children.length > txt.length) el.lastChild.remove(); while (el.children.length < txt.length) el.append(document.createElement('i')); [...txt].forEach((c, i) => { const e = el.children[i]; if (e.textContent !== c) { e.textContent = c; e.className = /\d/.test(c) ? '' : 'p' } }) }
+  el.classList.toggle('hot', hot); el.style.transform = hot ? `${el.id === 'clock' ? 'translateX(-50%) ' : ''}scale(${(1 + Math.max(0, 5 - left) * .09) * (1 + .2 * Math.exp(-(1 - left % 1) * 6))})` : '';
+}
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let lastLeft = 0;
 function hud() {
   const sorted = [...G.list].sort((a, b) => b[4] - a[4]);
-  if (playing) { $('score').textContent = me.score; $('score').style.color = me.dbl ? '#ffd23e' : ''; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('fire').classList.toggle('bomb', !!me.bomb); $('fire').classList.toggle('tri', !!me.tri); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
-  if (!G.end && G.left <= 10 && G.left !== lastLeft && G.left > 0 && !lobby) snd.play('tick', .7); lastLeft = G.left;
-  if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) board(sorted) }
+  if (playing) { $('score').textContent = me.score; $('score').style.color = me.dbl ? '#ffd23e' : ''; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('fire').classList.toggle('bomb', !!me.bomb); $('fire').classList.toggle('tri', !!me.tri); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
+  if (!G.end && G.left <= 15 && G.left !== lastLeft && G.left > 0 && !lobby) snd.play('tick', G.left <= 5 ? 1 : .6, 15 - G.left); lastLeft = G.left;
+  if (host && !playing) { $('board').hidden = lobby; if (!lobby) board(sorted) }
   if (G.end) $('endS').textContent = `Nächste Runde in ${G.left} Sekunden`;
 }
 function showEnd(w) { if (!w) return; show('end'); show('hud', false); $('endT').textContent = `${w[0]?.[1] || ''} gewinnt!`; const o = [1, 0, 2].filter(i => w[i]); $('podium').replaceChildren(...o.map(i => { const d = document.createElement('div'), im = new Image(), p = document.createElement('p'); im.src = pics[w[i][5] || 0]; im.alt = ''; p.textContent = w[i][2]; p.style.setProperty('--c', ['#ffc83d', '#dfe6f7', '#e8a26a'][i]); p.style.setProperty('--h', ['26vh', '18vh', '13vh'][i]); d.append(document.createTextNode(w[i][1]), im, p); return d })); snd.play('win', .8); setTimeout(() => snd.play('hoho', 1), 700); setTimeout(() => snd.play('hoho', 1), 2300) }
