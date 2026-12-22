@@ -102,7 +102,8 @@ h2{margin:0;font-size:34px;line-height:1.05}
 @media(max-width:560px){#todT{display:none}#tod{padding:.45em}}
 @media(max-width:900px){#tools .quiet{padding:9px 11px;font-size:15px}}
 @media(max-height:520px){#lobby .main{padding:10px 24px;font-size:20px}}
-#end{background:#0d1440c4}
+#end{background:#0d1440c4}#end.sky{background:none;justify-content:space-between;pointer-events:none;padding-block:3vh 3vh}#end.sky #podium,#mine:empty{display:none}#end.sky h2{font-size:min(9vh,8vw);text-shadow:0 4px 0 var(--red),0 10px 30px #000a;animation:pop2 .6s}#end.sky #endS{font-size:2.8vh;background:#0c1338c4;border-radius:99px;padding:.3em 1em}@keyframes pop2{0%{transform:scale(.2)}70%{transform:scale(1.12)}}#mine{font-size:28px;color:var(--gold)}#podium div:nth-child(2) img{animation:dance .5s infinite alternate ease-in-out}@keyframes dance{0%{transform:rotate(-7deg)}100%{transform:rotate(7deg) translateY(-8%)}}
+#beamer.pod #qr,#beamer.pod #tools,#beamer.pod #clock,#beamer.pod #feed,#beamer.pod #tod{visibility:hidden}
 #podium{display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,2vw,24px);width:min(860px,100%,112vh)}
 #podium div{flex:1;font-size:clamp(14px,2.4vw,24px);overflow-wrap:anywhere}#podium img{width:100%;display:block}
 #podium p{margin:0;background:var(--c);color:var(--ink);border-radius:14px 14px 0 0;padding:10px 6px;height:var(--h);font-family:Lilita;font-weight:400;font-size:clamp(20px,3.4vw,38px)}
@@ -150,8 +151,8 @@ h2{margin:0;font-size:34px;line-height:1.05}
   <div id="tools"><button class="quiet" id="mePlay">Hier mitspielen</button><button class="quiet" id="snd">Ton aus</button><button class="quiet" id="full">Vollbild</button></div>
 </section>
 
-<section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div id="endS"></div></section>
+<section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div class="big" id="mine"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="main.js?v=132034"></script>
+<script type="module" src="main.js?v=132440"></script>
 </body>
 </html>
