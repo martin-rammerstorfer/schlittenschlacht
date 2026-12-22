@@ -7,6 +7,7 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 export const rim = (x, z) => Math.hypot(x / BX, z / BZ); // 1 = Rand der Stadt
 export const ground = (x, z) => { const d = Math.hypot(x, z); return smooth(12, 40, d) * (1.4 + 1.2 * Math.sin(x * .11 + 1) * Math.cos(z * .09)) + smooth(1, 1.6, rim(x, z)) * 19 };
+export const LOW = -2, HIGH = 7; // erlaubte Flughöhe rund um die normale Bahn
 export const flyY = (x, z) => 15.5 + ground(x, z) * .35;
 
 export const MAP = (() => {
@@ -57,11 +58,11 @@ export class Server {
   cookie(delay = 0) { const a = Math.random() * 6.283, q = Math.random(), c = { x: 0, z: 0, at: this.t + delay, k: q < .07 ? 2 : q < .3 ? 1 : 0 }; for (let i = 0; i < 9; i++) { const d = 10 + Math.random() * 78; c.x = Math.sin(a + i) * d * 1.45; c.z = Math.cos(a + i) * d; if (MAP.pillars.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + 3)) break } return c }
   humans() { return [...this.P.values()].filter(p => !p.bot) }
   add(cid, name, bot, skin) {
-    const n = this.nid++, p = { n, cid, name, bot, skin: Number.isInteger(skin) && skin >= 0 && skin < SKINS ? skin : Math.floor(Math.random() * SKINS), col: COLORS[n % COLORS.length], x: 0, y: 0, z: 0, yaw: 0, score: this.old.get(cid) || 0, ep: 0, cd: 0, turboCd: 0, hoCd: 0, turbo: 0, spin: 0, shield: 0, bomb: 0, prot: 0, gifts: SACK, load: 0, streak: 0, del: 0, seen: this.t, vx: 0, vz: 0, moved: this.t, ai: { h: -1, t: 0, f: 0 } };
+    const n = this.nid++, p = { n, cid, name, bot, h: 0, skin: Number.isInteger(skin) && skin >= 0 && skin < SKINS ? skin : Math.floor(Math.random() * SKINS), col: COLORS[n % COLORS.length], x: 0, y: 0, z: 0, yaw: 0, score: this.old.get(cid) || 0, ep: 0, cd: 0, turboCd: 0, hoCd: 0, turbo: 0, spin: 0, shield: 0, bomb: 0, prot: 0, gifts: SACK, load: 0, streak: 0, del: 0, seen: this.t, vx: 0, vz: 0, moved: this.t, ai: { h: -1, t: 0, f: 0 } };
     this.P.set(n, p); this.by.set(cid, p); this.place(p); this.dirty = true; return p;
   }
   remove(p) { this.old.set(p.cid, p.score); this.P.delete(p.n); this.by.delete(p.cid); this.dirty = true }
-  place(p) { const a = Math.random() * 6.283, d = 28 + Math.random() * 50; p.x = Math.sin(a) * d * 1.4; p.z = Math.cos(a) * d; resolve(p); p.y = flyY(p.x, p.z); p.yaw = a + 1.9; Object.assign(p, { spin: 0, shield: 0, bomb: 0, prot: this.t + 2, gifts: SACK, streak: 0, turbo: 0, ep: p.ep + 1, moved: this.t }) }
+  place(p) { const a = Math.random() * 6.283, d = 28 + Math.random() * 50; p.x = Math.sin(a) * d * 1.4; p.z = Math.cos(a) * d; resolve(p); p.h = 0; p.y = flyY(p.x, p.z); p.yaw = a + 1.9; Object.assign(p, { spin: 0, shield: 0, bomb: 0, prot: this.t + 2, gifts: SACK, streak: 0, turbo: 0, ep: p.ep + 1, moved: this.t }) }
   msg(m) {
     if (!m || typeof m !== 'object' || typeof m.c !== 'string' || m.c.length > 24) return;
     const p = this.by.get(m.c);
@@ -70,7 +71,7 @@ export class Server {
     if (m.t === 'q') return this.remove(p);
     if (m.t !== 'i' || m.ep !== p.ep) return;
     const el = Math.max(.05, this.t - p.moved), dx = num(m.x) - p.x, dz = num(m.z) - p.z, d = Math.hypot(dx, dz), max = (p.spin > this.t ? FLING + 6 : TURBO * 1.3) * Math.min(1, el + .1) + .6, k = d > max ? max / d : 1;
-    p.vx = clamp(dx * k / el, -TURBO, TURBO); p.vz = clamp(dz * k / el, -TURBO, TURBO); p.x += dx * k; p.z += dz * k; p.moved = this.t; resolve(p); p.yaw = num(m.w);
+    p.vx = clamp(dx * k / el, -TURBO, TURBO); p.vz = clamp(dz * k / el, -TURBO, TURBO); p.x += dx * k; p.z += dz * k; p.moved = this.t; resolve(p); p.yaw = num(m.w); p.h = clamp(num(m.y), LOW, HIGH);
     if (Array.isArray(m.a)) for (const a of m.a.slice(0, 6)) if (Array.isArray(a)) this.act(p, a[0], a.slice(1).map(num));
   }
   act(p, k, v) {
@@ -95,7 +96,7 @@ export class Server {
     if (t > this.goldAt && this.phase === 'play') { if (this.gold < 0) { this.gold = Math.floor(Math.random() * this.ch.length); this.ch[this.gold] = 0; this.goldAt = t + 18; this.ev.push(['G', this.gold]) } else { this.gold = -1; this.goldAt = t + 11 } }
     for (const p of [...this.P.values()]) {
       if (!p.bot && t - p.seen > 12) { this.remove(p); continue }
-      p.y = flyY(p.x, p.z) - (p.spin > t ? 2 : 0); if (t - p.moved > .4) p.vx = p.vz = 0;
+      if (p.bot) p.h = Math.sin(t * .45 + p.n * 2) * 2.2 + 1.2; p.y = flyY(p.x, p.z) + p.h; if (t - p.moved > .4) p.vx = p.vz = 0;
       if (p.gifts < SACK && (p.load += dt) > 1.15) { p.load = 0; p.gifts++ }
       this.cookies.forEach((c, i) => { if (c.at < t && Math.hypot(c.x - p.x, c.z - p.z) < 3) { p.gifts = SACK; if (c.k === 1) p.shield = t + 10; else if (c.k === 2) p.bomb = 1; else p.turbo = t + 3.5; this.ev.push(['c', p.n, i, c.k]); this.cookies[i] = this.cookie(9) } });
       if (p.bot && this.phase === 'play') this.think(p, dt);
@@ -125,7 +126,7 @@ export class Server {
   ram() {
     const t = this.t, l = [...this.P.values()]; if (this.phase !== 'play') return;
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
-      let a = l[i], b = l[j]; if (a.prot > t || b.prot > t || a.shield > t || b.shield > t || Math.hypot(a.x - b.x, a.z - b.z) > 2.9) continue;
+      let a = l[i], b = l[j]; if (a.prot > t || b.prot > t || a.shield > t || b.shield > t || Math.abs(a.y - b.y) > 3.4 || Math.hypot(a.x - b.x, a.z - b.z) > 2.9) continue;
       const push = p => p.turbo > t ? 30 : Math.hypot(p.vx, p.vz); if (push(b) > push(a)) [a, b] = [b, a]; if (push(a) < 6) continue;
       const loss = Math.min(30, b.score); b.score -= loss; a.score += 30; b.spin = t + 1.7; b.prot = t + 4.5; a.prot = t + 1.2; b.streak = 0; b.turbo = 0; this.ev.push(['r', b.n, a.n, loss, 0, this.fling(b, b.x - a.x, b.z - a.z)]);
     }
@@ -142,7 +143,7 @@ export class Server {
   }
   snap() {
     const t = this.t, m = { t: 's', n: Math.round(t * 1000), ph: this.phase === 'play' ? 0 : 1, l: Math.max(0, Math.ceil(this.end - t)), g: this.gold, h: this.ch.map(c => c > t ? 0 : 1).join(''), k: this.cookies.map(c => c.at < t ? [Math.round(c.x), Math.round(c.z), c.k] : 0), p: [], e: this.ev };
-    for (const p of this.P.values()) m.p.push([p.n, Math.round(p.x * 100), Math.round(p.z * 100), Math.round(((p.yaw % 6.2832) + 6.2832) % 6.2832 * 100), p.score, (p.spin > t ? 1 : 0) | (p.turbo > t ? 2 : 0) | (p.prot > t ? 4 : 0) | (p.shield > t ? 8 : 0) | (p.bomb ? 16 : 0), p.ep, p.gifts, p.streak, p.del]);
+    for (const p of this.P.values()) m.p.push([p.n, Math.round(p.x * 100), Math.round(p.z * 100), Math.round(((p.yaw % 6.2832) + 6.2832) % 6.2832 * 100), p.score, (p.spin > t ? 1 : 0) | (p.turbo > t ? 2 : 0) | (p.prot > t ? 4 : 0) | (p.shield > t ? 8 : 0) | (p.bomb ? 16 : 0), p.ep, p.gifts, p.streak, p.del, Math.round(p.h * 10)]);
     if (this.phase === 'end') m.w = this.winners; this.ev = []; return m;
   }
   roster() { return { t: 'r', r: [...this.P.values()].map(p => [p.n, p.name, p.col, p.bot ? 1 : 0, p.bot ? '' : p.cid, p.skin]) } }

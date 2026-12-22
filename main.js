@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=125632';
-import { World, SKINS, skinPictures } from './world.js?v=125632';
-import { hostNet, guestNet } from './net.js?v=125632';
-import * as snd from './audio.js?v=125632';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=125845';
+import { World, SKINS, skinPictures } from './world.js?v=125845';
+import { hostNet, guestNet } from './net.js?v=125845';
+import * as snd from './audio.js?v=125845';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
@@ -11,7 +11,7 @@ let cid = store('cid'); if (!cid) store('cid', cid = Math.random().toString(36).
 
 let world, pics = [], server = null, net = null, host = false, playing = false, wantPlay = false, joined = false, lobby = false, meN = 0, name = '', skin = 0;
 const G = { gold: -1, open: MAP.houses.map(() => 1), cookies: [], left: 0, end: 0, buf: new Map(), roster: new Map(), off: null, list: [] };
-const me = { x: 0, z: 0, yaw: 0, ep: -1, v: SPEED, turbo: 0, turboCd: 0, cd: 0, spin: false, gifts: SACK, score: 0, streak: 0, acts: [], sent: 0, pend: [], stickX: 0, brake: false };
+const me = { x: 0, z: 0, yaw: 0, ep: -1, v: SPEED, turbo: 0, turboCd: 0, cd: 0, spin: false, gifts: SACK, score: 0, streak: 0, acts: [], sent: 0, pend: [], stickX: 0, stickY: 0, h: 0, hv: 0 };
 const now = () => performance.now() / 1000, DELAY = .2;
 
 /* ---------- Nachrichten vom Gastgeber ---------- */
@@ -20,12 +20,12 @@ function receive(m) {
   if (m.t !== 's') return; const t = m.n / 1000, o = now() - t; if (G.off === null || Math.abs(o - G.off) > 3) G.off = o; G.off = Math.min(G.off + .0008, o);
   world.setTime(m.tz | 0); G.gold = m.g; G.open = [...m.h].map(Number); G.cookies = m.k; G.left = m.l; const was = G.end; G.end = m.ph; G.list = m.p;
   for (const p of m.p) {
-    const b = G.buf.get(p[0]) || []; b.push({ t, x: p[1] / 100, z: p[2] / 100, w: p[3] / 100, f: p[5], ep: p[6] }); if (b.length > 12) b.shift(); G.buf.set(p[0], b);
-    if (p[0] === meN) { me.score = p[4]; me.spin = !!(p[5] & 1); me.boost = !!(p[5] & 2); me.prot = !!(p[5] & 4); me.shield = !!(p[5] & 8); me.bomb = !!(p[5] & 16); if (now() - me.cd > .5 || p[7] < me.gifts) me.gifts = p[7]; me.streak = p[8]; if (me.ep !== p[6]) { me.ep = p[6]; me.x = p[1] / 100; me.z = p[2] / 100; me.yaw = p[3] / 100 } }
+    const b = G.buf.get(p[0]) || []; b.push({ t, x: p[1] / 100, z: p[2] / 100, w: p[3] / 100, f: p[5], ep: p[6], h: (p[10] || 0) / 10 }); if (b.length > 12) b.shift(); G.buf.set(p[0], b);
+    if (p[0] === meN) { me.score = p[4]; me.spin = !!(p[5] & 1); me.boost = !!(p[5] & 2); me.prot = !!(p[5] & 4); me.shield = !!(p[5] & 8); me.bomb = !!(p[5] & 16); if (now() - me.cd > .5 || p[7] < me.gifts) me.gifts = p[7]; me.streak = p[8]; if (me.ep !== p[6]) { me.ep = p[6]; me.x = p[1] / 100; me.z = p[2] / 100; me.yaw = p[3] / 100; me.h = me.hv = 0 } }
   }
   m.e.forEach(event); if (m.ph && !was) showEnd(m.w); if (!m.ph && was) { show('end', false); if (playing) { show('hud'); tip() } }
 }
-const who = n => G.roster.get(n)?.name || '?', at = n => { if (n === meN && playing) return { x: me.x, z: me.z }; const b = G.buf.get(n); return b?.[b.length - 1] || { x: 0, z: 0 } };
+const who = n => G.roster.get(n)?.name || '?', at = n => { if (n === meN && playing) return { x: me.x, z: me.z, h: me.h }; const b = G.buf.get(n); return b?.[b.length - 1] || { x: 0, z: 0 } };
 const vol = p => { const e = playing ? me : { x: world.cam.position.x * .4, z: world.cam.position.z * .4 }; return clamp(1.15 - Math.hypot(p.x - e.x, p.z - e.z) / (playing ? 48 : 130), 0, 1) };
 function event(e) {
   const k = e[0], drop = id => { const s = world.shots.find(s => s.id === id); if (s) world.kill(s); return s };
@@ -34,7 +34,7 @@ function event(e) {
     const [, id, i, o, pts, streak, gold] = e, h = MAP.houses[i]; drop(id); world.chimney(i, gold); world.act(o, 'jig'); world.burst(h.cx, h.cy + .5, h.cz, gold ? ['#ffd23e', '#fff3b0', '#ff9a2e'] : ['#4dffa0', '#ffd23e', '#ff5c6c', '#6fb8ff'], gold ? 90 : 36, 6, 9, 1.4); const mine = o === meN && playing, v = mine ? 1 : vol({ x: h.cx, z: h.cz });
     snd.play('hoho', mine ? 1 : v * .75); snd.play(gold ? 'gold' : 'score', mine ? 1 : v * .4); if (mine) pop('+' + pts, gold ? 'Goldener Kamin!' : streak > 1 ? streak + ' in Serie' : '', gold ? '#ffc83d' : '#4dffa0'); if (gold) feed(`${who(o)} trifft den goldenen Kamin: +${pts}`)
   } else if (k === 'd' || k === 'r') {
-    const [v, a, loss] = k === 'd' ? e.slice(2) : e.slice(1); if (k === 'd') drop(e[1]); const p = at(v), y = flyY(p.x, p.z); world.burst(p.x, y + 1.5, p.z, ['#fff', '#cfe0ff', '#ffd23e'], 34, 8, 6); const V = v === meN && playing ? 1 : a === meN && playing ? 1 : vol(p); snd.play('aua', V); snd.play('bump', V);
+    const [v, a, loss] = k === 'd' ? e.slice(2) : e.slice(1); if (k === 'd') drop(e[1]); const p = at(v), y = flyY(p.x, p.z) + (p.h || 0); world.burst(p.x, y + 1.5, p.z, ['#fff', '#cfe0ff', '#ffd23e'], 34, 8, 6); const V = v === meN && playing ? 1 : a === meN && playing ? 1 : vol(p); snd.play('aua', V); snd.play('bump', V);
     const how = k === 'd' ? ['trifft', 'getroffen'] : e[4] ? ['sprengt', 'weggesprengt'] : ['rammt', 'gerammt']; if (v === meN && playing) { const w = e[5] || 0; me.kx = Math.sin(w) * FLING; me.kz = Math.cos(w) * FLING; pop('Autsch!', `${who(a)} ${how[0]} dich: −${loss}`, '#ff8a8a'); world.shake = .6; navigator.vibrate?.([80, 40, 120]) } else if (a === meN && playing) { pop(k === 'd' ? '+50' : e[4] ? '+40' : '+30', `${who(v)} ${how[1]}`, '#ffc83d'); world.shake = .2 }
     feed(`${who(a)} ${how[0]} ${who(v)}`)
   } else if (k === 'x') { const s = drop(e[1]); world.burst(e[2], e[3], e[4], ['#fff', '#dfe8ff'], 12, 3, 4, .8); snd.play('plop', vol({ x: e[2], z: e[4] }) * .6) }
@@ -49,21 +49,21 @@ function feed(t) { if (!host || playing) return; const d = document.createElemen
 /* ---------- Eigener Schlitten ---------- */
 const keys = {};
 function drive(dt) {
-  const t = now(), x = clamp((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + me.stickX, -1, 1), brake = me.brake || keys.ArrowDown || keys.KeyS, turbo = me.turbo > t || me.boost;
-  const want = me.spin ? 3.5 : G.end ? 5 : turbo ? TURBO : brake ? 4.5 : SPEED; me.v += (want - me.v) * Math.min(1, dt * (turbo ? 5 : 2.2)); me.lift = (me.lift || 0) + (((turbo ? 1.6 : brake ? -1.8 : 0) - Math.abs(me.turn || 0) * .7) - (me.lift || 0)) * Math.min(1, dt * 2.6); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 6.5); me.yaw -= me.turn * (brake ? 2.7 : 2.15) * dt;
+  const t = now(), x = clamp((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + me.stickX, -1, 1), climb = me.spin ? 0 : clamp((keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0) + (me.stickY || 0), -1, 1), turbo = me.turbo > t || me.boost;
+  const want = me.spin ? 3.5 : G.end ? 5 : turbo ? TURBO : SPEED - me.hv * .35; me.hv += (climb * 10 - me.hv) * Math.min(1, dt * 5); me.h = clamp(me.h + me.hv * dt, LOW, HIGH); if (me.h <= LOW && me.hv < 0 || me.h >= HIGH && me.hv > 0) me.hv *= Math.exp(-dt * 12); me.v += (want - me.v) * Math.min(1, dt * (turbo ? 5 : 2.2)); me.lift = (me.lift || 0) + ((((turbo ? 1.6 : 0) + me.hv * .34) - Math.abs(me.turn || 0) * .7) - (me.lift || 0)) * Math.min(1, dt * 2.6); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 6.5); me.yaw -= me.turn * 2.15 * dt;
   me.x += Math.sin(me.yaw) * me.v * dt; me.z += Math.cos(me.yaw) * me.v * dt; if (me.kx || me.kz) { me.x += me.kx * dt; me.z += me.kz * dt; const f = Math.exp(-FLOW * dt); me.kx *= f; me.kz *= f; if (Math.hypot(me.kx, me.kz) < 1) me.kx = me.kz = 0 } const ox = me.x, oz = me.z; resolve(me);
   if (rim(me.x, me.z) > .97) { const d = angDiff(Math.atan2(-me.x, -me.z), me.yaw); if (Math.abs(d) > 1) me.yaw += Math.sign(d) * dt * 2.2 } else if (Math.hypot(ox - me.x, oz - me.z) > .001) me.yaw += dt * 1.6 * (x < 0 ? 1 : -1);
   if (keys.Space || me.fire) shoot();
-  if (t - me.sent > .07 && meN) { me.sent = t; send({ t: 'i', c: cid, ep: me.ep, x: +me.x.toFixed(2), z: +me.z.toFixed(2), w: +(me.yaw % 6.2832).toFixed(3), a: me.acts.splice(0) }) }
+  if (t - me.sent > .07 && meN) { me.sent = t; send({ t: 'i', c: cid, ep: me.ep, x: +me.x.toFixed(2), z: +me.z.toFixed(2), w: +(me.yaw % 6.2832).toFixed(3), y: +me.h.toFixed(1), a: me.acts.splice(0) }) }
 }
 function target() {
   let best = null, bs = 1e9; const lag = .22;
-  for (const p of G.list) { if (p[0] === meN || p[5] & 5) continue; const q = shown.get(p[0]); if (!q) continue; const d = Math.hypot(q.x - me.x, q.z - me.z), a = Math.abs(angDiff(Math.atan2(q.x - me.x, q.z - me.z), me.yaw)); if (d < 22 && a < (touch ? .5 : .36) && d + a * 14 < bs) { bs = d + a * 14; const T = flight(d) + lag; best = { x: q.x + q.vx * T, y: flyY(q.x, q.z) + .7, z: q.z + q.vz * T, d, foe: 1, mx: q.x, my: flyY(q.x, q.z) + 1.4, mz: q.z } } }
+  for (const p of G.list) { if (p[0] === meN || p[5] & 5) continue; const q = shown.get(p[0]); if (!q) continue; const d = Math.hypot(q.x - me.x, q.z - me.z), a = Math.abs(angDiff(Math.atan2(q.x - me.x, q.z - me.z), me.yaw)); if (d < 22 && a < (touch ? .5 : .36) && d + a * 14 < bs) { bs = d + a * 14; const T = flight(d) + lag; best = { x: q.x + q.vx * T, y: flyY(q.x, q.z) + q.h + .7, z: q.z + q.vz * T, d, foe: 1, mx: q.x, my: flyY(q.x, q.z) + q.h + 1.4, mz: q.z } } }
   if (best) return best;
   MAP.houses.forEach((h, i) => { if (!G.open[i]) return; const d = Math.hypot(h.cx - me.x, h.cz - me.z), a = Math.abs(angDiff(Math.atan2(h.cx - me.x, h.cz - me.z), me.yaw)); if (d > 28 || a > .95 && d > 4) return; const s = d + a * 16 - (G.gold === i ? 12 : 0); if (s < bs) { bs = s; best = { x: h.cx, y: h.cy, z: h.cz, d, gold: G.gold === i, mx: h.cx, my: h.cy + .6, mz: h.cz } } }); return best;
 }
 function shoot() {
-  const t = now(); if (t < me.cd || me.spin || G.end || me.gifts < 1) return; me.cd = t + CD.a; me.gifts--; const f = { x: me.x, y: flyY(me.x, me.z) + .6, z: me.z }, g = me.tg; let v;
+  const t = now(); if (t < me.cd || me.spin || G.end || me.gifts < 1) return; me.cd = t + CD.a; me.gifts--; const f = { x: me.x, y: flyY(me.x, me.z) + me.h + .6, z: me.z }, g = me.tg; let v;
   if (g) { const e = Math.max(0, g.d - 16) * (touch ? .02 : .045), r = () => (Math.random() - .5) * 2 * e; v = lob(f, { x: g.x + (g.foe ? 0 : r()), y: g.y, z: g.z + (g.foe ? 0 : r()) }, flight(g.d)) } else v = [Math.sin(me.yaw) * 18, 3, Math.cos(me.yaw) * 18];
   me.pend.push(world.shot({ id: 0, o: meN, bomb: me.bomb, skin, ...f, vx: v[0], vy: v[1], vz: v[2] })); if (me.pend.length > 6) me.pend.shift(); world.act(meN, 'throw'); me.bomb = false; me.acts.push(['a', ...v.map(a => +a.toFixed(2))]); me.sent = 0; snd.play('throw', 1); $('fire').classList.add('on'); setTimeout(() => $('fire').classList.remove('on'), 90); if ($('tip').dataset.on) $('tip').dataset.n = +($('tip').dataset.n || 0) + 1;
 }
@@ -73,31 +73,31 @@ addEventListener('keyup', e => delete keys[e.code]); addEventListener('blur', ()
 {
   let id = null, sx = 0, sy = 0; const st = $('stick'), c = $('c');
   c.addEventListener('pointerdown', e => { snd.unlock(); if (!playing) return; if (e.pointerType === 'mouse') { me.fire = true; return } if (id !== null) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; st.hidden = false; st.style.transform = `translate(${sx}px,${sy}px)`; c.setPointerCapture(id) });
-  c.addEventListener('pointermove', e => { if (e.pointerId !== id) return; let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = Math.min(1, 50 / (l || 1)); dx *= m; dy *= m; st.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const k = clamp(dx / 42, -1, 1); me.stickX = Math.abs(k) < .12 ? 0 : k; me.brake = dy > 32 });
-  const up = e => { if (e.pointerType === 'mouse') me.fire = false; if (e.pointerId !== id) return; id = null; me.stickX = 0; me.brake = false; st.hidden = true; st.firstElementChild.style.transform = '' }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('pointermove', e => { if (e.pointerId !== id) return; let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = Math.min(1, 50 / (l || 1)); dx *= m; dy *= m; st.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const k = clamp(dx / 42, -1, 1); me.stickX = Math.abs(k) < .12 ? 0 : k; me.stickY = Math.abs(dy) < 16 ? 0 : clamp(-(dy - Math.sign(dy) * 16) / 28, -1, 1) });
+  const up = e => { if (e.pointerType === 'mouse') me.fire = false; if (e.pointerId !== id) return; id = null; me.stickX = 0; me.stickY = 0; st.hidden = true; st.firstElementChild.style.transform = '' }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   const f = $('fire'); f.addEventListener('pointerdown', e => { e.preventDefault(); snd.unlock(); me.fire = true; f.setPointerCapture(e.pointerId) }); for (const n of ['pointerup', 'pointercancel']) f.addEventListener(n, () => me.fire = false); $('turbo').addEventListener('pointerdown', e => { e.preventDefault(); snd.unlock(); turbo() }); addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 }
-function tip() { const d = $('tip'); d.textContent = touch ? 'Links wischen, rechts werfen. Grüne Kamine treffen!' : 'Pfeiltasten lenken, Leertaste wirft, Shift ist Turbo'; d.dataset.on = 1; d.dataset.n = 0; d.style.opacity = 1; clearTimeout(tip.t); tip.t = setTimeout(() => d.style.opacity = 0, 8000) }
+function tip() { const d = $('tip'); d.textContent = touch ? 'Links wischen, rechts werfen. Grüne Kamine treffen!' : 'Pfeiltasten fliegen, Leertaste wirft, Shift ist Turbo'; d.dataset.on = 1; d.dataset.n = 0; d.style.opacity = 1; clearTimeout(tip.t); tip.t = setTimeout(() => d.style.opacity = 0, 8000) }
 
 /* ---------- Bild für Bild ---------- */
 const shown = new Map(); let last = now(), hudT = 0, orbit = Math.random() * 6, camP = new THREE.Vector3(0, 30, 50), camL = new THREE.Vector3(), chase = null, chaseT = 0;
-function sampleAt(b, t) { let i = b.length - 1; while (i > 0 && b[i - 1].t > t) i--; const q = b[i], p = b[i - 1] || q, k = q === p ? 1 : clamp((t - p.t) / (q.t - p.t || 1), 0, 1.6), dt = q.t - p.t || 1; if (Math.hypot(q.x - p.x, q.z - p.z) > 9) return { x: q.x, z: q.z, yaw: q.w, vx: 0, vz: 0, f: q.f }; return { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k, yaw: p.w + angDiff(q.w, p.w) * Math.min(1, k), vx: (q.x - p.x) / dt, vz: (q.z - p.z) / dt, f: q.f } }
+function sampleAt(b, t) { let i = b.length - 1; while (i > 0 && b[i - 1].t > t) i--; const q = b[i], p = b[i - 1] || q, k = q === p ? 1 : clamp((t - p.t) / (q.t - p.t || 1), 0, 1.6), dt = q.t - p.t || 1; if (Math.hypot(q.x - p.x, q.z - p.z) > 9) return { x: q.x, z: q.z, yaw: q.w, vx: 0, vz: 0, f: q.f, h: q.h }; return { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k, yaw: p.w + angDiff(q.w, p.w) * Math.min(1, k), vx: (q.x - p.x) / dt, vz: (q.z - p.z) / dt, f: q.f, h: p.h + (q.h - p.h) * k } }
 function frame() {
   requestAnimationFrame(frame); step(Math.min(.05, now() - last));
 }
 function step(dt) {
   last = now(); const rt = now() - (G.off ?? 0) - DELAY; if (playing) drive(dt);
-  for (const [n, r] of G.roster) { const b = G.buf.get(n); if (!b?.length) continue; const mine = n === meN && playing, s = mine ? { x: me.x, z: me.z, yaw: me.yaw, vx: 0, vz: 0 } : sampleAt(b, rt), f = b[b.length - 1].f; s.spin = !!(f & 1); s.turbo = !!(f & 2) || mine && me.turbo > now(); s.prot = !!(f & 4); s.shield = !!(f & 8); s.bomb = !!(f & 16); s.me = mine; s.lift = mine ? me.lift || 0 : s.turbo ? 1.3 : 0; shown.set(n, s); world.pose(world.santa(r), s, dt) } for (const n of shown.keys()) if (!G.roster.has(n)) shown.delete(n);
+  for (const [n, r] of G.roster) { const b = G.buf.get(n); if (!b?.length) continue; const mine = n === meN && playing, s = mine ? { x: me.x, z: me.z, yaw: me.yaw, vx: 0, vz: 0, h: me.h } : sampleAt(b, rt), f = b[b.length - 1].f; s.spin = !!(f & 1); s.turbo = !!(f & 2) || mine && me.turbo > now(); s.prot = !!(f & 4); s.shield = !!(f & 8); s.bomb = !!(f & 16); s.me = mine; s.lift = mine ? me.lift || 0 : s.turbo ? 1.3 : 0; shown.set(n, s); world.pose(world.santa(r), s, dt) } for (const n of shown.keys()) if (!G.roster.has(n)) shown.delete(n);
   const cam = world.cam;
   if (playing) {
-    const y = flyY(me.x, me.z), s = Math.sin(me.yaw), c = Math.cos(me.yaw), port = innerWidth < innerHeight, back = port ? 12.5 : 11, up = port ? 8.5 : 6.6; const p = new THREE.Vector3(me.x - s * back, y + up, me.z - c * back), l = new THREE.Vector3(me.x + s * 7, y - 1.6, me.z + c * 7), k = 1 - Math.exp(-dt * (me.v > SPEED + 2 ? 5 : 7.5)); if (camP.distanceTo(p) > 60) { camP.copy(p); camL.copy(l) } camP.lerp(p, k); camL.lerp(l, k * 1.3 > 1 ? 1 : k * 1.3); cam.position.copy(camP); cam.lookAt(camL); me.roll = (me.roll || 0) + ((me.turn || 0) * -.11 - (me.roll || 0)) * Math.min(1, dt * 5); cam.rotateZ(me.roll); world.rush(me.v, dt);
+    const y = flyY(me.x, me.z) + me.h, s = Math.sin(me.yaw), c = Math.cos(me.yaw), port = innerWidth < innerHeight, back = port ? 12.5 : 11, up = port ? 8.5 : 6.6; const p = new THREE.Vector3(me.x - s * back, y + up, me.z - c * back), l = new THREE.Vector3(me.x + s * 7, y - 1.6, me.z + c * 7), k = 1 - Math.exp(-dt * (me.v > SPEED + 2 ? 5 : 7.5)); if (camP.distanceTo(p) > 60) { camP.copy(p); camL.copy(l) } camP.lerp(p, k); camL.lerp(l, k * 1.3 > 1 ? 1 : k * 1.3); cam.position.copy(camP); cam.lookAt(camL); me.roll = (me.roll || 0) + ((me.turn || 0) * -.11 - (me.roll || 0)) * Math.min(1, dt * 5); cam.rotateZ(me.roll); world.rush(me.v, dt);
     me.tg = me.spin || G.end ? null : target(); const g = me.tg, mk = world.mark; mk.visible = !!g; if (g) { mk.position.set(g.mx, g.my, g.mz); mk.material.color.set(g.foe ? '#ff5a4d' : g.gold ? '#ffd23e' : '#ffffff'); const z = cam.position.distanceTo(mk.position) * .105 * (1 + Math.sin(now() * 8) * .06); mk.scale.set(z, z, 1); mk.material.rotation = now() * 1.2 }
     let bi = -1, bd = 1e9; MAP.houses.forEach((h, i) => { if (!G.open[i] && G.gold !== i) return; const d = Math.hypot(h.cx - me.x, h.cz - me.z) * (G.gold === i ? .3 : 1) + Math.abs(angDiff(Math.atan2(h.cx - me.x, h.cz - me.z), me.yaw)) * 6; if (d < bd) { bd = d; bi = i } }); const ar = world.arrow; ar.visible = bi >= 0 && !g && !G.end; if (ar.visible) { const h = MAP.houses[bi], a = Math.atan2(h.cx - me.x, h.cz - me.z); ar.position.set(me.x, y + 5.8 + Math.sin(now() * 6) * .15, me.z); ar.rotation.y = a; ar.scale.setScalar(1.35) }
   } else {
     world.mark.visible = world.arrow.visible = false; world.rush(0, dt); orbit += dt * .055; chaseT -= dt; if (chaseT < 0) { chaseT = chase || lobby ? 14 : 9; const top = [...G.list].sort((a, b) => b[4] - a[4]).slice(0, 4); chase = chase || lobby || !top.length ? null : top[Math.floor(Math.random() * top.length)][0] }
     if (view.n && !G.roster.has(view.n)) auto();
     if (view.free && watching()) { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), v = dt * (18 + view.d * .7), s = Math.sin(view.a), c = Math.cos(view.a); view.x = clamp(view.x + (-s * f + c * r) * v, -140, 140); view.z = clamp(view.z + (-c * f - s * r) * v, -95, 95) }
-    const own = watching() && (view.free || view.n), q = own ? view.n && shown.get(view.n) : chase && shown.get(chase); let p, l; if (own && (q || view.free)) { const x = q ? q.x : view.x, z = q ? q.z : view.z, y = q ? flyY(x, z) + 1 : ground(x, z) + 6, a = q ? q.yaw + Math.PI + view.a : view.a, h = Math.cos(view.up) * view.d; l = new THREE.Vector3(x, y, z); p = new THREE.Vector3(x + Math.sin(a) * h, y + Math.sin(view.up) * view.d, z + Math.cos(a) * h) } else if (q) { const y = flyY(q.x, q.z), s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 118, 46 + Math.sin(orbit * 1.7) * 9, Math.cos(orbit) * 84); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (own ? 9 : q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
+    const own = watching() && (view.free || view.n), q = own ? view.n && shown.get(view.n) : chase && shown.get(chase); let p, l; if (own && (q || view.free)) { const x = q ? q.x : view.x, z = q ? q.z : view.z, y = q ? flyY(x, z) + q.h + 1 : ground(x, z) + 6, a = q ? q.yaw + Math.PI + view.a : view.a, h = Math.cos(view.up) * view.d; l = new THREE.Vector3(x, y, z); p = new THREE.Vector3(x + Math.sin(a) * h, y + Math.sin(view.up) * view.d, z + Math.cos(a) * h) } else if (q) { const y = flyY(q.x, q.z) + q.h, s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 118, 46 + Math.sin(orbit * 1.7) * 9, Math.cos(orbit) * 84); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (own ? 9 : q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
   }
   if (!$('join').hidden) world.stageFrame(dt, $('stage').getBoundingClientRect()); else world.frame(dt, G); if ((hudT -= dt) < 0) { hudT = .15; hud() }
 }
