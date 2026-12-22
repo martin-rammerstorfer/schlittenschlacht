@@ -55,7 +55,7 @@ export class Server {
     Object.assign(this, { t: 0, P: new Map(), by: new Map(), shots: [], ev: [], nid: 1, sid: 1, phase: 'play', end: ROUND, fill: 6, old: new Map(), dirty: true, winners: [], gold: -1, goldAt: 14 });
     this.ch = MAP.houses.map(() => 0); this.cookies = Array.from({ length: 14 }, () => this.cookie());
   }
-  cookie(delay = 0) { const a = Math.random() * 6.283, q = Math.random(), c = { x: 0, z: 0, at: this.t + delay, k: q < .07 ? 2 : q < .3 ? 1 : 0 }; for (let i = 0; i < 9; i++) { const d = 10 + Math.random() * 78; c.x = Math.sin(a + i) * d * 1.45; c.z = Math.cos(a + i) * d; if (MAP.pillars.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + 3)) break } return c }
+  cookie(delay = 0) { const a = Math.random() * 6.283, q = Math.random(), c = { x: 0, z: 0, at: this.t + delay, k: q < .175 ? 2 : q < .4 ? 1 : 0 }; for (let i = 0; i < 9; i++) { const d = 10 + Math.random() * 78; c.x = Math.sin(a + i) * d * 1.45; c.z = Math.cos(a + i) * d; if (MAP.pillars.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + 3)) break } return c }
   humans() { return [...this.P.values()].filter(p => !p.bot) }
   add(cid, name, bot, skin) {
     const n = this.nid++, p = { n, cid, name, bot, h: 0, skin: Number.isInteger(skin) && skin >= 0 && skin < SKINS ? skin : Math.floor(Math.random() * SKINS), col: COLORS[n % COLORS.length], x: 0, y: 0, z: 0, yaw: 0, score: this.old.get(cid) || 0, ep: 0, cd: 0, turboCd: 0, hoCd: 0, turbo: 0, spin: 0, shield: 0, bomb: 0, prot: 0, gifts: SACK, load: 0, streak: 0, del: 0, seen: this.t, vx: 0, vz: 0, moved: this.t, ai: { h: -1, t: 0, f: 0 } };
@@ -116,8 +116,8 @@ export class Server {
       }
       if (!s.dead && (solid(s.x, s.y, s.z) || t - s.t > 6)) { s.dead = 1; this.ev.push(['x', s.id, r2(s.x), r2(s.y), r2(s.z)]) }
     }
-    // Explodierendes Geschenk: wirft bis zu fünf Schlitten in der Nähe aus der Bahn.
-    for (const s of this.shots) if (s.dead && s.b) { const o = this.P.get(s.o); if (!o) continue; let n = 0; this.ev.push(['B', r2(s.x), r2(s.y), r2(s.z)]); for (const p of this.P.values()) if (p !== o && n < 5 && p.prot < t && p.shield < t && Math.hypot(p.x - s.x, p.z - s.z) < 13) { n++; const loss = Math.min(40, p.score); p.score -= loss; o.score += 40; p.spin = t + 1.7; p.prot = t + 4.5; p.streak = 0; p.turbo = 0; this.ev.push(['r', p.n, o.n, loss, 1, this.fling(p, p.x - s.x, p.z - s.z)]) } }
+    // Explodierendes Geschenk: wirft bis zu sechs Schlitten in der Nähe aus der Bahn.
+    for (const s of this.shots) if (s.dead && s.b) { const o = this.P.get(s.o); if (!o) continue; let n = 0; this.ev.push(['B', r2(s.x), r2(s.y), r2(s.z)]); for (const p of this.P.values()) if (p !== o && n < 6 && p.prot < t && p.shield < t && Math.hypot(p.x - s.x, p.z - s.z) < 17) { n++; const loss = Math.min(40, p.score); p.score -= loss; o.score += 40; p.spin = t + 1.7; p.prot = t + 4.5; p.streak = 0; p.turbo = 0; this.ev.push(['r', p.n, o.n, loss, 1, this.fling(p, p.x - s.x, p.z - s.z)]) } }
     this.shots = this.shots.filter(s => !s.dead);
     const h = this.humans().length, bots = [...this.P.values()].filter(p => p.bot), want = Math.max(0, this.fill - h);
     if (bots.length < want) { const u = new Set(bots.map(b => b.name)); this.add('bot' + this.nid, BOTS.find(n => !u.has(n)) || 'Bot', true) } else if (bots.length > want) this.remove(bots[bots.length - 1]);
