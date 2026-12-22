@@ -72,10 +72,16 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #beamer{position:fixed;inset:0;pointer-events:none;padding:2.4vh 2vw}
 #beamer button{pointer-events:auto}
 #clock{position:absolute;left:50%;transform:translateX(-50%);top:2vh;font-size:min(7vh,11vw)}
-#board{position:absolute;right:2vw;top:2.4vh;width:min(25vw,360px);display:grid;gap:.6vh}
-#board div{display:grid;grid-template-columns:1.6em 3em 1fr auto;align-items:center;gap:.5em;font-size:clamp(14px,2.3vh,24px);background:#0c1338b0;border-radius:.6em;padding:.15em .8em .15em .6em;white-space:nowrap}
-#board img{width:3em;margin:-.2em 0}#board b{overflow:hidden;text-overflow:ellipsis;font-weight:700}#board div{pointer-events:auto;cursor:pointer}#board div.on{outline:3px solid #fff}#board span{font-family:Lilita;font-weight:400}
-#board div:first-child{background:var(--gold);color:var(--ink)}
+#board{--h:clamp(34px,5.4vh,58px);--g:.7vh;position:absolute;right:2vw;top:2.4vh;width:min(27vw,400px);height:calc(var(--n,8)*(var(--h) + var(--g)))}
+#board div{position:absolute;left:0;right:0;top:0;height:var(--h);transform:translateY(calc(var(--i)*(var(--h) + var(--g))));transition:transform .5s cubic-bezier(.3,1.3,.5,1),opacity .3s;display:grid;grid-template-columns:1.5em 2.9em 1fr auto auto;align-items:center;gap:.45em;font-size:calc(var(--h)*.45);background:#0c1338c4;border-radius:.6em;padding:0 .8em 0 .5em;white-space:nowrap;pointer-events:auto;cursor:pointer}
+#board .bar{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#2c6bdf,#48a5ff);transform-origin:left;clip-path:inset(0 calc(100% - var(--p,0)*100%) 0 0 round .6em);transition:clip-path .5s;opacity:.75}
+#board .first .bar{background:linear-gradient(90deg,#e08a00,#ffc83d);opacity:.95}
+#board div>:not(.bar,u){position:relative}#board .fl{grid-column:4}#board .pt{grid-column:5}#board em{font:400 1em Lilita;text-align:center}#board em svg{width:1.6em;display:block;animation:crown 1.6s infinite ease-in-out}@keyframes crown{50%{transform:translateY(-2px) rotate(-5deg)}}
+#board img{height:calc(var(--h)*1.1);margin:-.2em 0;justify-self:center}#board b{overflow:hidden;text-overflow:ellipsis;font-weight:800;text-shadow:0 1px 3px #0a1036}
+#board .fl svg{width:.85em;display:block;animation:crown .4s infinite}#board .pt{font:400 1.12em Lilita;text-shadow:0 1px 3px #0a1036}
+#board .off{opacity:0;pointer-events:none}#board .on{outline:3px solid #fff}
+#board .up{animation:up .5s}#board .down{animation:down .4s}@keyframes up{25%{filter:brightness(1.9)}}@keyframes down{0%,60%{background:#c4161e}20%,60%{margin-left:-6px}40%{margin-left:6px}}
+#board div>u{position:absolute;right:100%;margin-right:.4em;font:400 1.2em Lilita;color:#4dffa0;text-decoration:none;text-shadow:0 2px 0 #0a1036;animation:plus .9s forwards}@keyframes plus{0%{opacity:0;transform:translateX(20px)}20%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateX(-14px)}}
 #qr{position:absolute;left:2vw;bottom:2.4vh;background:var(--snow);color:var(--ink);border-radius:2vh;padding:1.6vh;width:27vh;text-align:center;font-size:1.9vh;line-height:1.3;transition:none}
 #qr canvas{width:100%;display:block;image-rendering:pixelated}
 #qr .big{font-size:4.6vh;line-height:1.05;letter-spacing:.08em}
@@ -90,10 +96,11 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #feed div{background:#0c1338a0;border-radius:1vh;padding:.3vh 1.6vh}
 #tod{position:absolute;left:2vw;top:2.4vh;display:flex;align-items:center;gap:.4em;font-size:clamp(20px,3.6vh,34px);padding:.45em .85em .45em .6em;border-radius:99px;background:#33439c;color:#ffe9a8;box-shadow:0 .16em 0 #1a2560,0 10px 24px #0006}#tod:hover{background:#3f51b5}#tod:active{transform:translateY(.1em)}#tod.late{background:#10173f;color:#dfe6ff;box-shadow:0 .16em 0 #060a20,0 10px 24px #0006}#tod svg{width:1.35em}#tod:not(.late) .st{display:none}#beamer.lobby #tod{left:auto;right:2vw}
 #tools{position:absolute;right:2vw;bottom:2.4vh;display:flex;gap:8px}
-@media(orientation:portrait){#beamer.lobby #qr{left:50%;top:auto;bottom:calc(2.4vh + 64px);transform:translateX(-50%);width:min(66vw,34vh);font-size:16px;padding:14px}#beamer.lobby #qr .big{font-size:40px}#lobby{left:5vw;right:5vw;top:4vh;transform:none;justify-items:center;text-align:center;gap:14px}#lobby h1{font-size:12vw}#lobby p{font-size:18px}#beamer.lobby::before{background:#0d1440a8}#board{top:calc(4vh + 11vw);width:min(80vw,360px);right:50%;transform:translateX(50%)}#qr{bottom:calc(2.4vh + 60px);width:min(34vw,24vh);font-size:12px;padding:10px}#qr .big{font-size:26px}#feed{display:none}#tools{left:2vw;justify-content:center}}
+@media(orientation:portrait){#beamer.lobby #qr{left:50%;top:auto;bottom:calc(2.4vh + 64px);transform:translateX(-50%);width:min(66vw,34vh);font-size:16px;padding:14px}#beamer.lobby #qr .big{font-size:40px}#lobby{left:5vw;right:5vw;top:4vh;transform:none;justify-items:center;text-align:center;gap:14px}#lobby h1{font-size:12vw}#lobby p{font-size:18px}#beamer.lobby::before{background:#0d1440a8}#board{top:calc(4vh + 11vw);width:min(80vw,360px);left:50%;right:auto;transform:translateX(-50%)}#qr{bottom:calc(2.4vh + 60px);width:min(34vw,24vh);font-size:12px;padding:10px}#qr .big{font-size:26px}#feed{display:none}#tools{left:2vw;justify-content:center}}
+@media(orientation:portrait){#tod,#beamer.lobby #tod{left:auto;right:2vw;top:auto;bottom:calc(2.4vh + 64px)}}
 @media(max-width:560px){#todT{display:none}#tod{padding:.45em}}
-@media(max-width:900px){#board div:nth-child(n+6){display:none}#tools .quiet{padding:9px 11px;font-size:15px}}
-@media(max-height:520px){#board div:nth-child(n+5){display:none}#lobby .main{padding:10px 24px;font-size:20px}}
+@media(max-width:900px){#tools .quiet{padding:9px 11px;font-size:15px}}
+@media(max-height:520px){#lobby .main{padding:10px 24px;font-size:20px}}
 #end{background:#0d1440c4}
 #podium{display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,2vw,24px);width:min(860px,100%,112vh)}
 #podium div{flex:1;font-size:clamp(14px,2.4vw,24px);overflow-wrap:anywhere}#podium img{width:100%;display:block}
@@ -144,6 +151,6 @@ h2{margin:0;font-size:34px;line-height:1.05}
 
 <section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="main.js?v=131214"></script>
+<script type="module" src="main.js?v=131437"></script>
 </body>
 </html>

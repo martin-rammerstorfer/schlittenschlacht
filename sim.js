@@ -56,7 +56,7 @@ const COLORS = ['#e5322d', '#2f8cff', '#23b26d', '#ffb000', '#b04cff', '#ff6fae'
 export const SKINS = 8, ITEMS = 26;
 // Items: 0 Keks, 1 Schild, 2 Knallgeschenk, 3 doppelte Punkte, 4 Dreifachwurf, 5 Eiskristall. Zahlen sind aufsteigende Grenzen.
 const LOOT = [[.095, 2], [.255, 1], [.405, 3], [.555, 4], [.69, 5], [1, 0]];
-const BOTS = ['Rudolf', 'Glühwein-Gerd', 'Zimtstern', 'Keks-Kathi', 'Rodel-Rudi', 'Lawinen-Lisl', 'Punsch-Peter', 'Flocke', 'Stollen-Steffi', 'Eiszapfen-Edi'];
+const BOTS = ['Rudolf', 'Glühwein-Gerd', 'Zimtstern', 'Keks-Kathi', 'Rodel-Rudi', 'Lawinen-Lisl', 'Punsch-Peter', 'Flocke', 'Stollen-Steffi', 'Eiszapfen-Edi', 'Lametta-Lotte', 'Krampus-Karl', 'Vanille-Vroni', 'Nussknacker-Norbert', 'Schnee-Schorsch', 'Maroni-Mizzi', 'Tannen-Toni', 'Kipferl-Kurt', 'Glocken-Gitti', 'Socken-Sepp'];
 const num = v => Number.isFinite(v) ? v : 0, r2 = a => Math.round(a * 100) / 100;
 
 export class Server {

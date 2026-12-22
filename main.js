@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=131214';
-import { World, SKINS, skinPictures } from './world.js?v=131214';
-import { hostNet, guestNet } from './net.js?v=131214';
-import * as snd from './audio.js?v=131214';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=131437';
+import { World, SKINS, skinPictures } from './world.js?v=131437';
+import { hostNet, guestNet } from './net.js?v=131437';
+import * as snd from './audio.js?v=131437';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
@@ -117,13 +117,27 @@ function loosen() { if (view.n || view.free) return; const dx = camP.x - camL.x,
   c.addEventListener('wheel', e => { if (!watching()) return; loosen(); view.d = clamp(view.d * Math.exp(e.deltaY * .0011), 8, 170) }, { passive: true });
   addEventListener('keydown', e => { if (!watching()) return; if (e.key === 'Escape') return auto(); const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!s) return; e.preventDefault(); const l = [...G.list].sort((a, b) => b[4] - a[4]).map(p => p[0]); if (l.length) follow(l[(l.indexOf(view.n) + s + l.length + (view.n || s > 0 ? 0 : 1)) % l.length]) });
 }
+// Rangliste: Zeilen bleiben bestehen, gleiten beim Überholen und zählen Punkte hoch.
+const rows = new Map(), CROWN = '<svg viewBox="0 0 24 18"><path fill="#ffc83d" stroke="#8a5a00" stroke-width="1.200" stroke-linejoin="round" d="M2 5l5 4 5-8 5 8 5-4-2 11.500H4z"/></svg>', FLAME = '<svg viewBox="0 0 16 20"><path fill="#ff6a1f" d="M8 0c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-7C6 6 7 4 8 0z"/><path fill="#ffd23e" d="M8 9c.500 2 3 3 3 5.500a3 3 0 0 1-6 0C5 12 7.500 11.500 8 9z"/></svg>';
+function board(sorted) {
+  const max = innerHeight < 520 ? 4 : innerWidth < 900 ? 5 : 8, top = Math.max(1, sorted[0]?.[4] || 0), el = $('board'); el.style.setProperty('--n', Math.min(max, sorted.length));
+  sorted.forEach((p, i) => {
+    const r = G.roster.get(p[0]); if (!r) return; let w = rows.get(p[0]);
+    if (!w) { const d = document.createElement('div'); d.dataset.n = p[0]; d.innerHTML = '<i class="bar"></i><em></em><img alt=""><b></b><span class="fl"></span><span class="pt"></span>'; el.append(d); w = { d, show: p[4], was: p[4], rank: i }; d.children[2].src = pics[r.skin || 0]; d.children[3].textContent = r.name; d.children[4].innerHTML = FLAME; rows.set(p[0], w) }
+    const { d } = w, diff = p[4] - w.was; d.style.setProperty('--i', i); d.style.setProperty('--p', p[4] / top); d.classList.toggle('off', i >= max); d.classList.toggle('on', view.n === p[0]); d.classList.toggle('first', i === 0 && p[4] > 0); d.children[4].hidden = p[8] < 3;
+    if (w.icon !== (i === 0 && p[4] > 0)) { w.icon = i === 0 && p[4] > 0; d.children[1].innerHTML = w.icon ? CROWN : '' } if (!w.icon) d.children[1].textContent = i + 1;
+    if (diff) { d.classList.remove('up', 'down'); void d.offsetWidth; d.classList.add(diff > 0 ? 'up' : 'down'); if (diff > 0) { const f = document.createElement('u'); f.textContent = '+' + diff; d.append(f); setTimeout(() => f.remove(), 900) } } if (i < w.rank && p[4] > 0) d.style.zIndex = 2; else if (i > w.rank) d.style.zIndex = 1; w.rank = i; w.was = p[4];
+    w.show = Math.abs(p[4] - w.show) < 8 ? p[4] : Math.round(w.show + (p[4] - w.show) * .45); d.children[5].textContent = w.show;
+  });
+  for (const [n, w] of rows) if (!sorted.some(p => p[0] === n)) { w.d.remove(); rows.delete(n) }
+}
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let lastLeft = 0;
 function hud() {
   const sorted = [...G.list].sort((a, b) => b[4] - a[4]);
   if (playing) { $('score').textContent = me.score; $('score').style.color = me.dbl ? '#ffd23e' : ''; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('fire').classList.toggle('bomb', !!me.bomb); $('fire').classList.toggle('tri', !!me.tri); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
   if (!G.end && G.left <= 10 && G.left !== lastLeft && G.left > 0 && !lobby) snd.play('tick', .7); lastLeft = G.left;
-  if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) $('board').replaceChildren(...sorted.slice(0, 10).map((p, i) => { const r = G.roster.get(p[0]), d = document.createElement('div'), n = document.createElement('span'), im = new Image(), b = document.createElement('b'), s = document.createElement('span'); n.textContent = i + 1; im.src = pics[r?.skin || 0]; im.alt = ''; b.textContent = r?.name || ''; s.textContent = p[4]; d.dataset.n = p[0]; d.className = view.n === p[0] ? 'on' : ''; d.append(n, im, b, s); return d })) }
+  if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) board(sorted) }
   if (G.end) $('endS').textContent = `Nächste Runde in ${G.left} Sekunden`;
 }
 function showEnd(w) { if (!w) return; show('end'); show('hud', false); $('endT').textContent = `${w[0]?.[1] || ''} gewinnt!`; const o = [1, 0, 2].filter(i => w[i]); $('podium').replaceChildren(...o.map(i => { const d = document.createElement('div'), im = new Image(), p = document.createElement('p'); im.src = pics[w[i][5] || 0]; im.alt = ''; p.textContent = w[i][2]; p.style.setProperty('--c', ['#ffc83d', '#dfe6f7', '#e8a26a'][i]); p.style.setProperty('--h', ['26vh', '18vh', '13vh'][i]); d.append(document.createTextNode(w[i][1]), im, p); return d })); snd.play('win', .8); setTimeout(() => snd.play('hoho', 1), 700); setTimeout(() => snd.play('hoho', 1), 2300) }
