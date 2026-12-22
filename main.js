@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=124944';
-import { World, SKINS, skinPictures } from './world.js?v=124944';
-import { hostNet, guestNet } from './net.js?v=124944';
-import * as snd from './audio.js?v=124944';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=125201';
+import { World, SKINS, skinPictures } from './world.js?v=125201';
+import { hostNet, guestNet } from './net.js?v=125201';
+import * as snd from './audio.js?v=125201';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);

@@ -1,7 +1,7 @@
 // Verbindung zwischen Gastgeber und Handys. Mehrere Wege laufen gleichzeitig, der erste funktionierende gewinnt:
 // Firebase (falls eingetragen), Direktverbindung per WebRTC, öffentliche MQTT-Vermittler, Tabs im selben Browser.
 const params = new URLSearchParams(location.search);
-const FIREBASE = params.get('fb') || '';
+const FIREBASE = params.get('fb') || 'https://schlittenschlacht-default-rtdb.europe-west1.firebasedatabase.app';
 const BROKERS = params.get('broker') ? [params.get('broker')] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder(), str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b] };
 const pre = room => 'schneeballschlacht-w26/' + room;
