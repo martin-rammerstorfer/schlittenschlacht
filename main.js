@@ -25,7 +25,7 @@ function receive(m) {
   m.e.forEach(event); if (m.ph && !was) showEnd(m.w); if (!m.ph && was) { show('end', false); if (playing) tip() }
 }
 const who = n => G.roster.get(n)?.name || '?', at = n => { if (n === meN && playing) return { x: me.x, z: me.z }; const b = G.buf.get(n); return b?.[b.length - 1] || { x: 0, z: 0 } };
-const vol = p => { const e = playing ? me : { x: world.cam.position.x * .4, z: world.cam.position.z * .4 }; return clamp(1.15 - Math.hypot(p.x - e.x, p.z - e.z) / (playing ? 42 : 90), 0, 1) };
+const vol = p => { const e = playing ? me : { x: world.cam.position.x * .4, z: world.cam.position.z * .4 }; return clamp(1.15 - Math.hypot(p.x - e.x, p.z - e.z) / (playing ? 48 : 130), 0, 1) };
 function event(e) {
   const k = e[0], drop = id => { const s = world.shots.find(s => s.id === id); if (s) world.kill(s); return s };
   if (k === 's') { const [, id, o, x, y, z, vx, vy, vz] = e; if (o === meN && playing && me.pend.length) { me.pend.shift().id = id; return } world.shot({ id, o, x, y, z, vx, vy, vz }); snd.play('throw', vol({ x, z }) * .6) }
@@ -50,7 +50,7 @@ function drive(dt) {
   const t = now(), x = clamp((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + me.stickX, -1, 1), brake = me.brake || keys.ArrowDown || keys.KeyS, turbo = me.turbo > t || me.boost;
   const want = me.spin ? 3.5 : G.end ? 5 : turbo ? TURBO : brake ? 4.5 : SPEED; me.v += (want - me.v) * Math.min(1, dt * (turbo ? 6 : 3.5)); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 9); me.yaw -= me.turn * (brake ? 2.5 : 2.05) * dt;
   me.x += Math.sin(me.yaw) * me.v * dt; me.z += Math.cos(me.yaw) * me.v * dt; const ox = me.x, oz = me.z; resolve(me);
-  if (Math.hypot(me.x, me.z) > 54) { const d = angDiff(Math.atan2(-me.x, -me.z), me.yaw); if (Math.abs(d) > 1) me.yaw += Math.sign(d) * dt * 2.2 } else if (Math.hypot(ox - me.x, oz - me.z) > .001) me.yaw += dt * 1.6 * (x < 0 ? 1 : -1);
+  if (Math.hypot(me.x, me.z) > 95) { const d = angDiff(Math.atan2(-me.x, -me.z), me.yaw); if (Math.abs(d) > 1) me.yaw += Math.sign(d) * dt * 2.2 } else if (Math.hypot(ox - me.x, oz - me.z) > .001) me.yaw += dt * 1.6 * (x < 0 ? 1 : -1);
   if (keys.Space || me.fire) shoot();
   if (t - me.sent > .07 && meN) { me.sent = t; send({ t: 'i', c: cid, ep: me.ep, x: +me.x.toFixed(2), z: +me.z.toFixed(2), w: +(me.yaw % 6.2832).toFixed(3), a: me.acts.splice(0) }) }
 }
@@ -75,7 +75,7 @@ addEventListener('keyup', e => delete keys[e.code]); addEventListener('blur', ()
   const up = e => { if (e.pointerType === 'mouse') me.fire = false; if (e.pointerId !== id) return; id = null; me.stickX = 0; me.brake = false; st.hidden = true; st.firstElementChild.style.transform = '' }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   const f = $('fire'); f.addEventListener('pointerdown', e => { e.preventDefault(); snd.unlock(); me.fire = true; f.setPointerCapture(e.pointerId) }); for (const n of ['pointerup', 'pointercancel']) f.addEventListener(n, () => me.fire = false); $('turbo').addEventListener('pointerdown', e => { e.preventDefault(); snd.unlock(); turbo() }); addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 }
-function tip() { const d = $('tip'); d.textContent = touch ? 'Links wischen zum Lenken. Roter Knopf wirft Geschenke in die grün leuchtenden Kamine.' : 'Lenken mit den Pfeiltasten, werfen mit der Leertaste. Triff die grün leuchtenden Kamine.'; d.dataset.on = 1; d.dataset.n = 0; d.style.opacity = 1; clearTimeout(tip.t); tip.t = setTimeout(() => d.style.opacity = 0, 8000) }
+function tip() { const d = $('tip'); d.textContent = touch ? 'Links wischen zum Lenken. Roter Knopf wirft Geschenke in die grün leuchtenden Kamine.' : 'Lenken mit den Pfeiltasten, werfen mit der Leertaste, Turbo mit Shift. Triff die grün leuchtenden Kamine.'; d.dataset.on = 1; d.dataset.n = 0; d.style.opacity = 1; clearTimeout(tip.t); tip.t = setTimeout(() => d.style.opacity = 0, 8000) }
 
 /* ---------- Bild für Bild ---------- */
 const shown = new Map(); let last = now(), hudT = 0, orbit = Math.random() * 6, camP = new THREE.Vector3(0, 30, 50), camL = new THREE.Vector3(), chase = null, chaseT = 0;
@@ -88,20 +88,20 @@ function step(dt) {
   for (const [n, r] of G.roster) { const b = G.buf.get(n); if (!b?.length) continue; const mine = n === meN && playing, s = mine ? { x: me.x, z: me.z, yaw: me.yaw, vx: 0, vz: 0 } : sampleAt(b, rt), f = b[b.length - 1].f; s.spin = !!(f & 1); s.turbo = !!(f & 2) || mine && me.turbo > now(); s.prot = !!(f & 4); s.me = mine; shown.set(n, s); world.pose(world.santa(r), s, dt) } for (const n of shown.keys()) if (!G.roster.has(n)) shown.delete(n);
   const cam = world.cam;
   if (playing) {
-    const y = flyY(me.x, me.z), s = Math.sin(me.yaw), c = Math.cos(me.yaw), port = innerWidth < innerHeight, back = port ? 12.5 : 11, up = port ? 8.5 : 6.6; const p = new THREE.Vector3(me.x - s * back, y + up, me.z - c * back), l = new THREE.Vector3(me.x + s * 7, y - 1.6, me.z + c * 7), k = 1 - Math.exp(-dt * 7); if (camP.distanceTo(p) > 40) { camP.copy(p); camL.copy(l) } camP.lerp(p, k); camL.lerp(l, k * 1.3 > 1 ? 1 : k * 1.3); cam.position.copy(camP); cam.lookAt(camL);
+    const y = flyY(me.x, me.z), s = Math.sin(me.yaw), c = Math.cos(me.yaw), port = innerWidth < innerHeight, back = port ? 12.5 : 11, up = port ? 8.5 : 6.6; const p = new THREE.Vector3(me.x - s * back, y + up, me.z - c * back), l = new THREE.Vector3(me.x + s * 7, y - 1.6, me.z + c * 7), k = 1 - Math.exp(-dt * 7); if (camP.distanceTo(p) > 60) { camP.copy(p); camL.copy(l) } camP.lerp(p, k); camL.lerp(l, k * 1.3 > 1 ? 1 : k * 1.3); cam.position.copy(camP); cam.lookAt(camL);
     me.tg = me.spin || G.end ? null : target(); const g = me.tg, mk = world.mark; mk.visible = !!g; if (g) { mk.position.set(g.mx, g.my, g.mz); mk.material.color.set(g.foe ? '#ff5a4d' : g.gold ? '#ffd23e' : '#ffffff'); const z = cam.position.distanceTo(mk.position) * .105 * (1 + Math.sin(now() * 8) * .06); mk.scale.set(z, z, 1); mk.material.rotation = now() * 1.2 }
     let bi = -1, bd = 1e9; MAP.houses.forEach((h, i) => { if (!G.open[i] && G.gold !== i) return; const d = Math.hypot(h.cx - me.x, h.cz - me.z) * (G.gold === i ? .3 : 1) + Math.abs(angDiff(Math.atan2(h.cx - me.x, h.cz - me.z), me.yaw)) * 6; if (d < bd) { bd = d; bi = i } }); const ar = world.arrow; ar.visible = bi >= 0 && !g && !G.end; if (ar.visible) { const h = MAP.houses[bi], a = Math.atan2(h.cx - me.x, h.cz - me.z); ar.position.set(me.x, y + 4.6 + Math.sin(now() * 6) * .15, me.z); ar.rotation.y = a; ar.scale.setScalar(1.35) }
   } else {
     world.mark.visible = world.arrow.visible = false; orbit += dt * .055; chaseT -= dt; if (chaseT < 0) { chaseT = chase || lobby ? 14 : 9; const top = [...G.list].sort((a, b) => b[4] - a[4]).slice(0, 4); chase = chase || lobby || !top.length ? null : top[Math.floor(Math.random() * top.length)][0] }
-    const q = chase && shown.get(chase); let p, l; if (q) { const y = flyY(q.x, q.z), s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 62, 33 + Math.sin(orbit * 1.7) * 5, Math.cos(orbit) * 62); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
+    const q = chase && shown.get(chase); let p, l; if (q) { const y = flyY(q.x, q.z), s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 88, 42 + Math.sin(orbit * 1.7) * 7, Math.cos(orbit) * 88); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
   }
-  world.frame(dt, G); if ((hudT -= dt) < 0) { hudT = .15; hud() }
+  if (!$('join').hidden) world.stageFrame(dt, $('stage').getBoundingClientRect()); else world.frame(dt, G); if ((hudT -= dt) < 0) { hudT = .15; hud() }
 }
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let lastLeft = 0;
 function hud() {
   const sorted = [...G.list].sort((a, b) => b[4] - a[4]);
-  if (playing) { $('score').textContent = me.score; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
+  if (playing) { $('score').textContent = me.score; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` + (host && !preview ? `, Code ${store('room')}` : '') : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
   if (!G.end && G.left <= 10 && G.left !== lastLeft && G.left > 0 && !lobby) snd.play('tick', .7); lastLeft = G.left;
   if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) $('board').replaceChildren(...sorted.slice(0, 10).map((p, i) => { const r = G.roster.get(p[0]), d = document.createElement('div'), n = document.createElement('span'), im = new Image(), b = document.createElement('b'), s = document.createElement('span'); n.textContent = i + 1; im.src = pics[r?.skin || 0]; im.alt = ''; b.textContent = r?.name || ''; s.textContent = p[4]; d.append(n, im, b, s); return d })) }
   if (G.end) $('endS').textContent = `Nächste Runde in ${G.left} Sekunden`;
@@ -121,20 +121,27 @@ function openHost() {
 }
 function begin() { lobby = false; $('beamer').classList.remove('lobby'); show('lobby', false); server.phase = 'end'; server.end = 0; server.t += .01; camL.set(0, 6, 0) }
 function openGuest(room) {
-  show('join'); let first = true; const t0 = now(); net = guestNet(room, m => { if (m.t === 's') lobby = !!m.lb; if (m.t !== 'h') receive(m); if (wantPlay && !meN && now() - me.sent > .8) { me.sent = now(); hello() } if (first && m.t === 's' && meN && wantPlay) { first = false } }, on => { if (!on && playing) { show('wait'); $('waitText').textContent = 'Verbindung weg, ich versuche es erneut …' } if (on) show('wait', false); net.on = on });
+  openJoin(); let first = true; const t0 = now(); net = guestNet(room, m => { if (m.t === 's') lobby = !!m.lb; if (m.t !== 'h') receive(m); if (wantPlay && !meN && now() - me.sent > .8) { me.sent = now(); hello() } if (first && m.t === 's' && meN && wantPlay) { first = false } }, on => { if (!on && playing) { show('wait'); $('waitText').textContent = 'Verbindung weg, ich versuche es erneut …' } if (on) show('wait', false); net.on = on });
   setInterval(() => { if (!net.on && wantPlay) { show('wait'); $('waitText').textContent = now() - t0 > 12 ? `Kein Spiel mit Code ${room} gefunden. Läuft es am Beamer noch?` : 'Verbinde …' } }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wantPlay) { G.off = null; hello(); lock() } });
 }
 const hello = () => send({ t: 'j', c: cid, n: name, k: skin }), lock = () => navigator.wakeLock?.request('screen').catch(() => { });
 function enter() {
-  name = $('name').value.trim() || SKINS[skin].name + '-Santa'; try { localStorage.setItem('sb-name', name); localStorage.setItem('sb-skin', skin) } catch { } snd.unlock(); snd.startMusic(); wantPlay = playing = true; show('join', false); show('beamer', false); show('hud'); hello(); lock(); tip(); setTimeout(() => snd.play('hoho', 1), 250); camP.set(0, 999, 0); $('name').blur();
+  name = $('name').value.trim() || SKINS[skin].name + '-Santa'; try { localStorage.setItem('sb-name', name); localStorage.setItem('sb-skin', skin) } catch { } snd.unlock(); snd.startMusic(); wantPlay = playing = true; show('join', false); show('beamer', false); show('hud'); show('back', host && !preview); if (host && lobby) begin(); hello(); lock(); tip(); setTimeout(() => snd.play('hoho', 1), 250); camP.set(0, 999, 0); $('name').blur();
 }
-function fillSkins() { try { $('name').value = localStorage.getItem('sb-name') || ''; skin = clamp(+(localStorage.getItem('sb-skin') ?? Math.floor(Math.random() * 8)) | 0, 0, 7) } catch { } $('skins').replaceChildren(...SKINS.map((s, i) => { const b = document.createElement('button'), im = new Image(); im.src = pics[i]; im.alt = ''; b.append(im, s.name); b.setAttribute('aria-pressed', i === skin); b.onclick = () => { skin = i;[...$('skins').children].forEach((c, j) => c.setAttribute('aria-pressed', j === i)); snd.unlock(); snd.play('hoho', .8) }; return b })) }
+function fillSkins() { try { $('name').value = localStorage.getItem('sb-name') || ''; skin = clamp(+(localStorage.getItem('sb-skin') ?? Math.floor(Math.random() * 8)) | 0, 0, 7) } catch { } $('skins').replaceChildren(...SKINS.map((s, i) => { const b = document.createElement('button'), im = new Image(); im.src = pics[i]; im.alt = s.name; b.append(im); b.setAttribute('aria-pressed', i === skin); b.onclick = () => { if (i === skin) world.poke(); skin = i; stage();[...$('skins').children].forEach((c, j) => c.setAttribute('aria-pressed', j === i)); snd.unlock(); snd.play('hoho', .8) }; return b })) }
+function stage() { if (!world.st) world.openStage(); world.setStage(skin); $('skinName').textContent = SKINS[skin].name }
+{ // Ziehen dreht die Figur, Antippen lässt sie springen.
+  const el = $('stage'); let id = null, x = 0, moved = 0, lt = 0; el.addEventListener('pointerdown', e => { id = e.pointerId; x = e.clientX; moved = 0; world.st.hold = true; world.st.vel = 0; lt = now(); el.setPointerCapture(id); snd.unlock() });
+  el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = e.clientX - x, t = now(); x = e.clientX; moved += Math.abs(d); world.st.rot += d * .011; world.st.vel = clamp(d * .011 / Math.max(.008, t - lt), -14, 14); lt = t });
+  const up = e => { if (e.pointerId !== id) return; id = null; world.st.hold = false; if (now() - lt > .12) world.st.vel = 0; if (moved < 8) { world.poke(); snd.play('hoho', 1) } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+const openJoin = () => { show('join'); stage() };
 $('go').onclick = enter; $('name').onkeydown = e => { if (e.key === 'Enter') enter() }; $('newGame').onclick = () => { snd.unlock(); snd.startMusic(); openHost() }; $('begin').onclick = () => { snd.unlock(); snd.startMusic(); snd.play('hoho', 1); begin() };
 $('codeForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.trim(); if (/^\d{4}$/.test(c)) { location.hash = c; show('start', false); snd.unlock(); openGuest(c) } else $('code').focus() };
-$('mePlay').onclick = () => { show('join'); if (lobby) begin() }; $('snd').onclick = () => { snd.unlock(); $('snd').textContent = snd.toggle() ? 'Ton aus' : 'Ton an' }; $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { }); addEventListener('hashchange', () => { if (!host && location.hash.slice(1) !== hash && !net) location.reload() });
+$('mePlay').onclick = () => { show('beamer', false); openJoin() }; $('back').onclick = () => { playing = wantPlay = false; server.msg({ t: 'q', c: cid }); show('hud', false); show('beamer') }; $('snd').onclick = () => { snd.unlock(); $('snd').textContent = snd.toggle() ? 'Ton aus' : 'Ton an' }; $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { }); addEventListener('hashchange', () => { if (!host && location.hash.slice(1) !== hash && !net) location.reload() });
 
 world = new World($('c'), !touch); pics = skinPictures(); fillSkins(); document.fonts?.load('20px Lilita');
 window.__g = { G, me, world, step, server: () => server };
-if (/^\d{4}$/.test(hash)) openGuest(hash); else if (preview) { openHost(); show('join') } else show('start');
+if (/^\d{4}$/.test(hash)) openGuest(hash); else if (preview) { openHost(); openJoin() } else show('start');
 frame();

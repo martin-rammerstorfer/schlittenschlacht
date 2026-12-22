@@ -1,27 +1,28 @@
 // Spielregeln, Dorfkarte und Bots. Die Regeln laufen nur beim Gastgeber, die Karte nutzen alle.
-export const MAP_R = 56, GRAV = 16, ROUND = 150, SACK = 5;
+export const MAP_R = 98, GRAV = 16, ROUND = 150, SACK = 5;
 export const CD = { a: .45, turbo: 7, ho: 1.1 };
-export const SPEED = 12, TURBO = 21;
+export const SPEED = 15, TURBO = 26;
 export function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
-export const ground = (x, z) => { const d = Math.hypot(x, z); return smooth(12, 40, d) * (1.4 + 1.2 * Math.sin(x * .11 + 1) * Math.cos(z * .09)) + smooth(54, 95, d) * 15 };
-export const flyY = (x, z) => 12.5 + ground(x, z) * .35;
+export const ground = (x, z) => { const d = Math.hypot(x, z); return smooth(12, 40, d) * (1.4 + 1.2 * Math.sin(x * .11 + 1) * Math.cos(z * .09)) + smooth(96, 150, d) * 18 };
+export const flyY = (x, z) => 15.5 + ground(x, z) * .35;
 
 export const MAP = (() => {
-  const r = rng(2412), m = { houses: [], trees: [], stalls: [], lamps: [], snowmen: [], pillars: [], tower: null }, used = [];
+  const r = rng(2412), m = { houses: [], trees: [], stalls: [], lamps: [], snowmen: [], pillars: [], tower: null, wheel: null, rink: null }, used = [];
   const free = (x, z, d) => used.every(u => Math.hypot(u.x - x, u.z - z) > u.r + d), use = (x, z, rad) => used.push({ x, z, r: rad });
   const cols = ['#a8452f', '#d9a441', '#3f7f8d', '#a3425f', '#c96f3b', '#4f8a5e', '#b8513c', '#6f60a0', '#d08a3e'];
   use(0, 0, 5); m.pillars.push({ x: 0, z: 0, r: 2.2, h: 17 });
   const ta = .9, tx = Math.sin(ta) * 29, tz = Math.cos(ta) * 29; m.tower = { x: tx, z: tz, a: ta + Math.PI, y: ground(tx, tz) }; use(tx, tz, 7); m.pillars.push({ x: tx, z: tz, r: 3, h: 24 });
-  const house = (a, d) => { const x = Math.sin(a) * d, z = Math.cos(a) * d; if (!free(x, z, 5)) return; const i = m.houses.length, hw = 3.4 + r() * 1.1, hd = 3 + r() * .8, wall = 3 + r() * 2, roof = 2.6 + r() * .8, w = a + Math.PI + (r() - .5) * .5, y = ground(x, z); use(x, z, 5);
+  const house = (a, d) => { const x = Math.sin(a) * d, z = Math.cos(a) * d; if (!free(x, z, 5)) return; const i = m.houses.length, hw = 3.4 + r() * 1.1, hd = 3 + r() * .8, wall = r() < .35 ? 5.6 + r() * .9 : 3.1 + r() * .9, roof = 2.6 + r() * .8, w = a + Math.PI + (r() - .5) * .5, y = ground(x, z); use(x, z, 5);
     const lx = hw * .5 * (r() < .5 ? -1 : 1), cx = x + lx * Math.cos(w), cz = z - lx * Math.sin(w); m.houses.push({ i, x, z, y, hw, hd, wall, roof, a: w, col: cols[i % cols.length], lx, cx, cz, cy: y + wall + roof + 1.5 }) };
-  for (let i = 0; i < 6; i++) house(i / 6 * 6.283 + .15 + r() * .2, 20 + r() * 2.5);
-  for (let i = 0; i < 12; i++) house(i / 12 * 6.283 + r() * .25, 38 + r() * 9);
+  const wa = 3.6, wx = Math.sin(wa) * 50, wz = Math.cos(wa) * 50; m.wheel = { x: wx, z: wz, a: wa + 2.2, y: ground(wx, wz) }; use(wx, wz, 9); m.pillars.push({ x: wx, z: wz, r: 4.5, h: 25 });
+  const ka = 5.3, kx = Math.sin(ka) * 58, kz = Math.cos(ka) * 58; m.rink = { x: kx, z: kz, r: 9, y: ground(kx, kz) }; use(kx, kz, 9);
+  for (const [n, d, o] of [[6, 21, .15], [11, 38, 0], [15, 57, .2], [20, 77, .1]]) for (let i = 0; i < n; i++) house(i / n * 6.283 + o + r() * .12, d + r() * 4);
   for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .4, x = Math.sin(a) * 10.5, z = Math.cos(a) * 10.5; use(x, z, 1.8); m.stalls.push({ x, z, a: a + Math.PI, i }) }
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .1, x = Math.sin(a) * 14.5, z = Math.cos(a) * 14.5; if (!free(x, z, .3)) continue; use(x, z, .4); m.lamps.push({ x, z }) }
-  for (let i = 0; i < 200 && m.snowmen.length < 9; i++) { const a = r() * 6.283, d = 8 + r() * 42, x = Math.sin(a) * d, z = Math.cos(a) * d; if (!free(x, z, 1.4)) continue; use(x, z, 1); m.snowmen.push({ x, z, a: Math.atan2(-x, -z) }) }
-  for (let i = 0; i < 900 && m.trees.length < 210; i++) { const a = r() * 6.283, d = 17 + Math.sqrt(r()) * 72, x = Math.sin(a) * d, z = Math.cos(a) * d; if (d < 54 && r() < .45 || !free(x, z, 1.6)) continue; use(x, z, .8); m.trees.push({ x, z, s: (d > 54 ? 1.2 : .8) + r() * .9 }) }
+  for (let i = 0; i < 300 && m.snowmen.length < 16; i++) { const a = r() * 6.283, d = 8 + r() * 80, x = Math.sin(a) * d, z = Math.cos(a) * d; if (!free(x, z, 1.4)) continue; use(x, z, 1); m.snowmen.push({ x, z, a: Math.atan2(-x, -z) }) }
+  for (let i = 0; i < 1500 && m.trees.length < 330; i++) { const a = r() * 6.283, d = 17 + Math.sqrt(r()) * 115, x = Math.sin(a) * d, z = Math.cos(a) * d; if (d < 90 && r() < .6 || !free(x, z, 1.6)) continue; use(x, z, .8); m.trees.push({ x, z, s: (d > 90 ? 1.2 : .8) + r() * .9 }) }
   return m;
 })();
 export function resolve(p, rad = 1.6) {
@@ -48,16 +49,16 @@ const num = v => Number.isFinite(v) ? v : 0, r2 = a => Math.round(a * 100) / 100
 export class Server {
   constructor() {
     Object.assign(this, { t: 0, P: new Map(), by: new Map(), shots: [], ev: [], nid: 1, sid: 1, phase: 'play', end: ROUND, fill: 6, old: new Map(), dirty: true, winners: [], gold: -1, goldAt: 14 });
-    this.ch = MAP.houses.map(() => 0); this.cookies = [0, 1, 2, 3, 4].map(() => this.cookie());
+    this.ch = MAP.houses.map(() => 0); this.cookies = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => this.cookie());
   }
-  cookie(delay = 0) { const a = Math.random() * 6.283, c = { x: 0, z: 0, at: this.t + delay }; for (let i = 0; i < 9; i++) { const d = 8 + Math.random() * 44; c.x = Math.sin(a + i) * d; c.z = Math.cos(a + i) * d; if (MAP.pillars.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + 3)) break } return c }
+  cookie(delay = 0) { const a = Math.random() * 6.283, c = { x: 0, z: 0, at: this.t + delay }; for (let i = 0; i < 9; i++) { const d = 10 + Math.random() * 78; c.x = Math.sin(a + i) * d; c.z = Math.cos(a + i) * d; if (MAP.pillars.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + 3)) break } return c }
   humans() { return [...this.P.values()].filter(p => !p.bot) }
   add(cid, name, bot, skin) {
     const n = this.nid++, p = { n, cid, name, bot, skin: Number.isInteger(skin) && skin >= 0 && skin < SKINS ? skin : Math.floor(Math.random() * SKINS), col: COLORS[n % COLORS.length], x: 0, y: 0, z: 0, yaw: 0, score: this.old.get(cid) || 0, ep: 0, cd: 0, turboCd: 0, hoCd: 0, turbo: 0, spin: 0, prot: 0, gifts: SACK, load: 0, streak: 0, del: 0, seen: this.t, vx: 0, vz: 0, moved: this.t, ai: { h: -1, t: 0, f: 0 } };
     this.P.set(n, p); this.by.set(cid, p); this.place(p); this.dirty = true; return p;
   }
   remove(p) { this.old.set(p.cid, p.score); this.P.delete(p.n); this.by.delete(p.cid); this.dirty = true }
-  place(p) { const a = Math.random() * 6.283, d = 26 + Math.random() * 22; p.x = Math.sin(a) * d; p.z = Math.cos(a) * d; resolve(p); p.y = flyY(p.x, p.z); p.yaw = Math.atan2(-p.x, -p.z); Object.assign(p, { spin: 0, prot: this.t + 2, gifts: SACK, streak: 0, turbo: 0, ep: p.ep + 1, moved: this.t }) }
+  place(p) { const a = Math.random() * 6.283, d = 28 + Math.random() * 45; p.x = Math.sin(a) * d; p.z = Math.cos(a) * d; resolve(p); p.y = flyY(p.x, p.z); p.yaw = a + 1.9; Object.assign(p, { spin: 0, prot: this.t + 2, gifts: SACK, streak: 0, turbo: 0, ep: p.ep + 1, moved: this.t }) }
   msg(m) {
     if (!m || typeof m !== 'object' || typeof m.c !== 'string' || m.c.length > 24) return;
     const p = this.by.get(m.c);
@@ -79,14 +80,14 @@ export class Server {
     const l = Math.hypot(v[0], v[1], v[2]), c = l > 48 ? 48 / l : 1, s = { id: this.sid++, o: p.n, x: p.x, y: p.y + .6, z: p.z, x0: p.x, z0: p.z, vx: v[0] * c, vy: v[1] * c, vz: v[2] * c, t };
     this.shots.push(s); this.ev.push(['s', s.id, p.n, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz)]);
   }
-  sleep() { return clamp(13 - this.P.size * .35, 5, 12) }
+  sleep() { return clamp(18 - this.P.size * .4, 7, 16) }
   step(dt) {
     this.t += dt; const t = this.t;
     if (t > this.end) {
       if (this.phase === 'play') { this.phase = 'end'; this.end = t + 13; this.shots = []; this.winners = [...this.P.values()].sort((a, b) => b.score - a.score).slice(0, 5).map(p => [p.n, p.name, p.score, p.col, p.del, p.skin]) }
       else { this.phase = 'play'; this.end = t + ROUND; this.old.clear(); this.ch.fill(0); this.gold = -1; this.goldAt = t + 14; for (const p of this.P.values()) { p.score = 0; p.del = 0; this.place(p) } }
     }
-    if (t > this.goldAt && this.phase === 'play') { if (this.gold < 0) { this.gold = Math.floor(Math.random() * this.ch.length); this.ch[this.gold] = 0; this.goldAt = t + 14; this.ev.push(['G', this.gold]) } else { this.gold = -1; this.goldAt = t + 11 } }
+    if (t > this.goldAt && this.phase === 'play') { if (this.gold < 0) { this.gold = Math.floor(Math.random() * this.ch.length); this.ch[this.gold] = 0; this.goldAt = t + 18; this.ev.push(['G', this.gold]) } else { this.gold = -1; this.goldAt = t + 11 } }
     for (const p of [...this.P.values()]) {
       if (!p.bot && t - p.seen > 12) { this.remove(p); continue }
       p.y = flyY(p.x, p.z) - (p.spin > t ? 2 : 0); if (t - p.moved > .4) p.vx = p.vz = 0;
@@ -95,6 +96,7 @@ export class Server {
       if (p.bot && this.phase === 'play') this.think(p, dt);
     }
     this.ram();
+    if (t > (this.hoAt || 0) && this.P.size) { this.hoAt = t + 2.5 + Math.random() * 3.5; const l = [...this.P.keys()]; this.ev.push(['o', l[Math.floor(Math.random() * l.length)]]) }
     for (const s of this.shots) for (let i = 0, h = dt / 3; i < 3 && !s.dead; i++) {
       const y0 = s.y; s.x += s.vx * h; s.z += s.vz * h; s.vy -= GRAV * h; s.y += s.vy * h; const o = this.P.get(s.o); if (!o) { s.dead = 1; break }
       if (s.vy < 0) for (const b of MAP.houses) if (y0 >= b.cy - .3 && s.y <= b.cy + .5 && Math.hypot(s.x - b.cx, s.z - b.cz) < 1.15) {
@@ -125,7 +127,7 @@ export class Server {
     const t = this.t, ai = p.ai;
     if (t > ai.t || ai.h < 0 || this.ch[ai.h] > t) { let best = -1, bs = 1e9; MAP.houses.forEach((b, i) => { if (this.ch[i] > t) return; const s = Math.hypot(b.cx - p.x, b.cz - p.z) * (this.gold === i ? .4 : 1) + Math.random() * 26; if (s < bs) { bs = s; best = i } }); ai.h = best; ai.t = t + 5 }
     const b = MAP.houses[ai.h], w = b ? Math.atan2(b.cx - p.x, b.cz - p.z) : p.yaw + .5, d = b ? Math.hypot(b.cx - p.x, b.cz - p.z) : 99, spin = p.spin > t;
-    if (!spin) p.yaw += clamp(angDiff(w, p.yaw), -1.9 * dt, 1.9 * dt); const sp = spin ? 4 : p.turbo > t ? TURBO * .8 : d < 9 ? 5 : SPEED * .78, ox = p.x, oz = p.z;
+    if (!spin) p.yaw += clamp(angDiff(w, p.yaw), -1.9 * dt, 1.9 * dt); const sp = spin ? 4 : p.turbo > t ? TURBO * .8 : d < 10 ? 6 : SPEED * .78, ox = p.x, oz = p.z;
     p.x += Math.sin(p.yaw) * sp * dt; p.z += Math.cos(p.yaw) * sp * dt; resolve(p); p.vx = (p.x - ox) / dt; p.vz = (p.z - oz) / dt; p.moved = t;
     if (spin || t < ai.f) return; ai.f = t + 1 + Math.random() * 1.1; const f = { x: p.x, y: p.y + .6, z: p.z }, r = e => (Math.random() - .5) * 2 * e;
     if (Math.random() < .3) for (const q of this.P.values()) { const e = Math.hypot(q.x - p.x, q.z - p.z); if (q !== p && q.prot < t && e < 20 && Math.abs(angDiff(Math.atan2(q.x - p.x, q.z - p.z), p.yaw)) < .8) { const T = flight(e); return this.act(p, 'a', lob(f, { x: q.x + q.vx * T * .7 + r(2), y: q.y + .6, z: q.z + q.vz * T * .7 + r(2) }, T)) } }

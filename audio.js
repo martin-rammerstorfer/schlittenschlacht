@@ -1,28 +1,13 @@
-// Töne: hoho.mp3 und aua.mp3 werden benutzt, wenn sie neben dem Spiel liegen. Alles andere wird live erzeugt.
+// Töne: hoho.mp3 und aua.mp3 sind Dateien, alles andere wird live erzeugt.
 let ac, out, music, on = true, noiseBuf; const files = {};
 export function unlock() {
   if (ac) { if (ac.state !== 'running') ac.resume?.(); return }
   try { ac = new (window.AudioContext || window.webkitAudioContext)() } catch { return }
   out = ac.createGain(); out.gain.value = on ? .7 : 0; const comp = ac.createDynamicsCompressor(); out.connect(comp).connect(ac.destination); music = ac.createGain(); music.gain.value = .16; music.connect(out);
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  for (const n of ['hoho', 'aua']) { files[n] = voice(n); fetch(n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).then(b => files[n] = b).catch(() => { }) }
+  for (const n of ['hoho', 'aua']) fetch(n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).then(b => files[n] = b).catch(() => { })
 }
 export function toggle() { on = !on; if (out) out.gain.value = on ? .7 : 0; return on }
-// Einfache Stimmsynthese: Stimmbandimpulse durch drei Vokalresonanzen, dazu Hauch.
-function voice(kind) {
-  const sr = ac.sampleRate, syl = kind === 'hoho' ? [[0, .3, 128, 104], [.36, .3, 122, 98], [.72, .5, 118, 78]] : [[0, .62, 215, 88]], len = kind === 'hoho' ? 1.35 : .75, b = ac.createBuffer(1, len * sr, sr), o = b.getChannelData(0);
-  for (const [t0, dur, f0, f1] of syl) {
-    const st = [[0, 0], [0, 0], [0, 0]], n = dur * sr | 0; let ph = 0, last = 0;
-    for (let i = 0; i < n; i++) {
-      const k = i / n, f = (f0 + (f1 - f0) * k ** .8) * (1 + .012 * Math.sin(i / sr * 38)), breath = Math.max(0, 1 - k * 6); ph += f / sr; if (ph > 1) ph -= 1;
-      const g = ph < .6 ? Math.sin(ph / .6 * Math.PI) ** 2 : 0, src = (g - last) * 9 * Math.min(1, k * 9) + (Math.random() * 2 - 1) * (.35 * breath + .025); last = g;
-      const F = kind === 'hoho' ? [[470, 70, 1], [820, 90, .55], [2500, 160, .1]] : [[760 - 380 * k, 90, 1], [1250 - 500 * k, 110, .6], [2600, 170, .12]]; let y = 0;
-      F.forEach(([fr, bw, a], j) => { const r = Math.exp(-Math.PI * bw / sr), c = 2 * r * Math.cos(2 * Math.PI * fr / sr), v = (1 - r) * src * 2 + c * st[j][0] - r * r * st[j][1]; st[j][1] = st[j][0]; st[j][0] = v; y += v * a });
-      o[(t0 * sr | 0) + i] += y * Math.min(1, k * 14) * (1 - k) ** .6;
-    }
-  }
-  let m = 0; for (const v of o) m = Math.max(m, Math.abs(v)); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] / m * 1.6); return b;
-}
 let live = 0;
 function sample(n, v) { if (!files[n] || live > 5) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = files[n]; g.gain.value = v; s.connect(g).connect(out); live++; s.onended = () => live--; s.start() }
 function noise(f, q, len, g, type = 'bandpass', f2) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(), t = ac.currentTime; s.buffer = noiseBuf; b.type = type; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + len); b.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(b).connect(a).connect(out); s.start(t, Math.random() * .4, len) }
