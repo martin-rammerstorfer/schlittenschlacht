@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=130135';
-import { World, SKINS, skinPictures } from './world.js?v=130135';
-import { hostNet, guestNet } from './net.js?v=130135';
-import * as snd from './audio.js?v=130135';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=130220';
+import { World, SKINS, skinPictures } from './world.js?v=130220';
+import { hostNet, guestNet } from './net.js?v=130220';
+import * as snd from './audio.js?v=130220';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
@@ -21,7 +21,7 @@ function receive(m) {
   world.setTime(m.tz | 0); G.gold = m.g; G.open = [...m.h].map(Number); G.cookies = m.k; G.left = m.l; const was = G.end; G.end = m.ph; G.list = m.p;
   for (const p of m.p) {
     const b = G.buf.get(p[0]) || []; b.push({ t, x: p[1] / 100, z: p[2] / 100, w: p[3] / 100, f: p[5], ep: p[6], h: (p[10] || 0) / 10 }); if (b.length > 12) b.shift(); G.buf.set(p[0], b);
-    if (p[0] === meN) { me.score = p[4]; me.spin = !!(p[5] & 1); me.boost = !!(p[5] & 2); me.prot = !!(p[5] & 4); me.shield = !!(p[5] & 8); me.bomb = !!(p[5] & 16); if (now() - me.cd > .5 || p[7] < me.gifts) me.gifts = p[7]; me.streak = p[8]; if (me.ep !== p[6]) { me.ep = p[6]; me.x = p[1] / 100; me.z = p[2] / 100; me.yaw = p[3] / 100; me.h = me.hv = 0 } }
+    if (p[0] === meN) { me.score = p[4]; me.spin = !!(p[5] & 1); me.boost = !!(p[5] & 2); me.prot = !!(p[5] & 4); me.shield = !!(p[5] & 8); me.bomb = !!(p[5] & 16); me.slow = !!(p[5] & 32); me.dbl = !!(p[5] & 64); me.tri = !!(p[5] & 128); if (now() - me.cd > .5 || p[7] < me.gifts) me.gifts = p[7]; me.streak = p[8]; if (me.ep !== p[6]) { me.ep = p[6]; me.x = p[1] / 100; me.z = p[2] / 100; me.yaw = p[3] / 100; me.h = me.hv = 0 } }
   }
   m.e.forEach(event); if (m.ph && !was) showEnd(m.w); if (!m.ph && was) { show('end', false); if (playing) { show('hud'); tip() } }
 }
@@ -35,10 +35,10 @@ function event(e) {
     snd.play('hoho', mine ? 1 : v * .75); snd.play(gold ? 'gold' : 'score', mine ? 1 : v * .4); if (mine) pop('+' + pts, gold ? 'Goldener Kamin!' : streak > 1 ? streak + ' in Serie' : '', gold ? '#ffc83d' : '#4dffa0'); if (gold) feed(`${who(o)} trifft den goldenen Kamin: +${pts}`)
   } else if (k === 'd' || k === 'r') {
     const [v, a, loss] = k === 'd' ? e.slice(2) : e.slice(1); if (k === 'd') drop(e[1]); const p = at(v), y = flyY(p.x, p.z) + (p.h || 0); world.burst(p.x, y + 1.5, p.z, ['#fff', '#cfe0ff', '#ffd23e'], 34, 8, 6); const V = v === meN && playing ? 1 : a === meN && playing ? 1 : vol(p); snd.play('aua', V); snd.play('bump', V);
-    const how = k === 'd' ? ['trifft', 'getroffen'] : e[4] ? ['sprengt', 'weggesprengt'] : ['rammt', 'gerammt']; if (v === meN && playing) { const w = e[5] || 0; me.kx = Math.sin(w) * FLING; me.kz = Math.cos(w) * FLING; pop('Autsch!', `${who(a)} ${how[0]} dich: −${loss}`, '#ff8a8a'); world.shake = .6; navigator.vibrate?.([80, 40, 120]) } else if (a === meN && playing) { pop(k === 'd' ? '+50' : e[4] ? '+40' : '+30', `${who(v)} ${how[1]}`, '#ffc83d'); world.shake = .2 }
+    const how = k === 'd' ? ['trifft', 'getroffen'] : e[4] ? ['sprengt', 'weggesprengt'] : ['rammt', 'gerammt']; if (v === meN && playing) { const w = e[5] || 0; me.kx = Math.sin(w) * FLING; me.kz = Math.cos(w) * FLING; pop('Autsch!', `${who(a)} ${how[0]} dich: −${loss}`, '#ff8a8a'); world.shake = .6; navigator.vibrate?.([80, 40, 120]) } else if (a === meN && playing) { pop('+' + (k === 'd' ? 50 : e[4] ? 40 : 30) * (me.dbl ? 2 : 1), `${who(v)} ${how[1]}`, '#ffc83d'); world.shake = .2 }
     feed(`${who(a)} ${how[0]} ${who(v)}`)
   } else if (k === 'x') { const s = drop(e[1]); world.burst(e[2], e[3], e[4], ['#fff', '#dfe8ff'], 12, 3, 4, .8); snd.play('plop', vol({ x: e[2], z: e[4] }) * .6) }
-  else if (k === 'c') { const mine = e[1] === meN && playing; if (mine) pop(...[['Keks!', '', '#ffc83d'], ['Schutzschild!', '', '#7fe0ff'], ['Knallgeschenk!', '', '#ff8a3d']][e[3] || 0]); snd.play('cookie', mine ? 1 : 0); snd.play('hoho', mine ? .9 : vol(at(e[1])) * .5) }
+  else if (k === 'c') { const mine = e[1] === meN && playing; if (mine) pop(...[['Keks!', '', '#ffc83d'], ['Schutzschild!', '', '#7fe0ff'], ['Knallgeschenk!', '', '#ff8a3d'], ['Doppelte Punkte!', '', '#ffd23e'], ['Dreifachwurf!', '', '#c79bff'], ['Eis!', '', '#a8ecff']][e[3] || 0]); if (e[3] === 5) { const q = at(e[1]), y = flyY(q.x, q.z) + (q.h || 0); world.ringFx(q.x, y, q.z, '#a8ecff', 26); world.ringFx(q.x, y + .6, q.z, '#ffffff', 17); world.burst(q.x, y, q.z, ['#fff', '#a8ecff', '#6fb8ff'], 80, 15, 5, 1.2) } snd.play('cookie', mine ? 1 : 0); snd.play('hoho', mine ? .9 : vol(at(e[1])) * .5) }
   else if (k === 'B') { world.boom(e[1], e[2], e[3]); const v = vol({ x: e[1], z: e[3] }); snd.play('boom', v); if (playing && v > .3) { world.shake = Math.max(world.shake, v * .9); navigator.vibrate?.(150) } }
   else if (k === 't') { world.act(e[1], 'jig'); if (e[1] !== meN || !playing) snd.play('turbo', vol(at(e[1])) * .4) } else if (k === 'o') { world.act(e[1], 'jig'); snd.play('hoho', vol(at(e[1])) * .8) }
   else if (k === 'G') { snd.play('gold', .35); if (playing) pop('Goldener Kamin!', 'Dreifache Punkte', '#ffc83d'); feed('Goldener Kamin: dreifache Punkte') }
@@ -49,8 +49,8 @@ function feed(t) { if (!host || playing) return; const d = document.createElemen
 /* ---------- Eigener Schlitten ---------- */
 const keys = {};
 function drive(dt) {
-  const t = now(), x = clamp((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + me.stickX, -1, 1), climb = me.spin ? 0 : clamp((keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0) + (me.stickY || 0), -1, 1), turbo = me.turbo > t || me.boost;
-  const want = me.spin ? 3.5 : G.end ? 5 : turbo ? TURBO : SPEED - me.hv * .35; me.hv += (climb * 10 - me.hv) * Math.min(1, dt * 5); me.h = clamp(me.h + me.hv * dt, LOW, HIGH); if (me.h <= LOW && me.hv < 0 || me.h >= HIGH && me.hv > 0) me.hv *= Math.exp(-dt * 12); me.v += (want - me.v) * Math.min(1, dt * (turbo ? 5 : 2.2)); me.lift = (me.lift || 0) + ((((turbo ? 1.6 : 0) + me.hv * .34) - Math.abs(me.turn || 0) * .7) - (me.lift || 0)) * Math.min(1, dt * 2.6); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 6.5); me.yaw -= me.turn * 2.15 * dt;
+  const t = now(), x = clamp((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + me.stickX, -1, 1), climb = me.spin ? 0 : clamp((keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0) + (me.stickY || 0), -1, 1), turbo = !me.slow && (me.turbo > t || me.boost);
+  const want = me.spin ? 3.5 : me.slow ? 5.5 : G.end ? 5 : turbo ? TURBO : SPEED - me.hv * .35; me.hv += (climb * 10 - me.hv) * Math.min(1, dt * 5); me.h = clamp(me.h + me.hv * dt, LOW, HIGH); if (me.h <= LOW && me.hv < 0 || me.h >= HIGH && me.hv > 0) me.hv *= Math.exp(-dt * 12); me.v += (want - me.v) * Math.min(1, dt * (turbo || me.slow ? 5 : 2.2)); me.lift = (me.lift || 0) + ((((turbo ? 1.6 : 0) + me.hv * .34) - Math.abs(me.turn || 0) * .7) - (me.lift || 0)) * Math.min(1, dt * 2.6); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 6.5); me.yaw -= me.turn * 2.15 * dt;
   me.x += Math.sin(me.yaw) * me.v * dt; me.z += Math.cos(me.yaw) * me.v * dt; if (me.kx || me.kz) { me.x += me.kx * dt; me.z += me.kz * dt; const f = Math.exp(-FLOW * dt); me.kx *= f; me.kz *= f; if (Math.hypot(me.kx, me.kz) < 1) me.kx = me.kz = 0 } const ox = me.x, oz = me.z; resolve(me);
   if (rim(me.x, me.z) > .97) { const d = angDiff(Math.atan2(-me.x, -me.z), me.yaw); if (Math.abs(d) > 1) me.yaw += Math.sign(d) * dt * 2.2 } else if (Math.hypot(ox - me.x, oz - me.z) > .001) me.yaw += dt * 1.6 * (x < 0 ? 1 : -1);
   if (keys.Space || me.fire) shoot();
@@ -87,7 +87,7 @@ function frame() {
 }
 function step(dt) {
   last = now(); const rt = now() - (G.off ?? 0) - DELAY; if (playing) drive(dt);
-  for (const [n, r] of G.roster) { const b = G.buf.get(n); if (!b?.length) continue; const mine = n === meN && playing, s = mine ? { x: me.x, z: me.z, yaw: me.yaw, vx: 0, vz: 0, h: me.h } : sampleAt(b, rt), f = b[b.length - 1].f; s.spin = !!(f & 1); s.turbo = !!(f & 2) || mine && me.turbo > now(); s.prot = !!(f & 4); s.shield = !!(f & 8); s.bomb = !!(f & 16); s.me = mine; s.lift = mine ? me.lift || 0 : s.turbo ? 1.3 : 0; shown.set(n, s); world.pose(world.santa(r), s, dt) } for (const n of shown.keys()) if (!G.roster.has(n)) shown.delete(n);
+  for (const [n, r] of G.roster) { const b = G.buf.get(n); if (!b?.length) continue; const mine = n === meN && playing, s = mine ? { x: me.x, z: me.z, yaw: me.yaw, vx: 0, vz: 0, h: me.h } : sampleAt(b, rt), f = b[b.length - 1].f; s.spin = !!(f & 1); s.turbo = !!(f & 2) || mine && me.turbo > now(); s.prot = !!(f & 4); s.shield = !!(f & 8); s.bomb = !!(f & 16); s.slow = !!(f & 32); s.me = mine; s.lift = mine ? me.lift || 0 : s.turbo ? 1.3 : 0; shown.set(n, s); world.pose(world.santa(r), s, dt) } for (const n of shown.keys()) if (!G.roster.has(n)) shown.delete(n);
   const cam = world.cam;
   if (playing) {
     const y = flyY(me.x, me.z) + me.h, s = Math.sin(me.yaw), c = Math.cos(me.yaw), port = innerWidth < innerHeight, back = port ? 12.5 : 11, up = port ? 8.5 : 6.6; const p = new THREE.Vector3(me.x - s * back, y + up, me.z - c * back), l = new THREE.Vector3(me.x + s * 7, y - 1.6, me.z + c * 7), k = 1 - Math.exp(-dt * (me.v > SPEED + 2 ? 5 : 7.5)); if (camP.distanceTo(p) > 60) { camP.copy(p); camL.copy(l) } camP.lerp(p, k); camL.lerp(l, k * 1.3 > 1 ? 1 : k * 1.3); cam.position.copy(camP); cam.lookAt(camL); me.roll = (me.roll || 0) + ((me.turn || 0) * -.11 - (me.roll || 0)) * Math.min(1, dt * 5); cam.rotateZ(me.roll); world.rush(me.v, dt);
@@ -118,7 +118,7 @@ const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let lastLeft = 0;
 function hud() {
   const sorted = [...G.list].sort((a, b) => b[4] - a[4]);
-  if (playing) { $('score').textContent = me.score; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('fire').classList.toggle('bomb', !!me.bomb); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
+  if (playing) { $('score').textContent = me.score; $('score').style.color = me.dbl ? '#ffd23e' : ''; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('fire').classList.toggle('bomb', !!me.bomb); $('fire').classList.toggle('tri', !!me.tri); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
   if (!G.end && G.left <= 10 && G.left !== lastLeft && G.left > 0 && !lobby) snd.play('tick', .7); lastLeft = G.left;
   if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) $('board').replaceChildren(...sorted.slice(0, 10).map((p, i) => { const r = G.roster.get(p[0]), d = document.createElement('div'), n = document.createElement('span'), im = new Image(), b = document.createElement('b'), s = document.createElement('span'); n.textContent = i + 1; im.src = pics[r?.skin || 0]; im.alt = ''; b.textContent = r?.name || ''; s.textContent = p[4]; d.dataset.n = p[0]; d.className = view.n === p[0] ? 'on' : ''; d.append(n, im, b, s); return d })) }
   if (G.end) $('endS').textContent = `Nächste Runde in ${G.left} Sekunden`;

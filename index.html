@@ -56,7 +56,7 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #fire{right:calc(18px + var(--r));bottom:calc(26px + var(--b));width:128px;height:128px;background:var(--red);box-shadow:0 7px 0 #97131a,0 12px 28px #0007}
 #fire:active,#fire.on{transform:translateY(4px);box-shadow:0 3px 0 #97131a}
 #fire.empty{filter:grayscale(.8)}
-#fire.bomb{background:#23160f;box-shadow:0 0 0 6px #ff8a3d,0 12px 28px #0007;animation:fuse .5s infinite alternate}@keyframes fuse{to{box-shadow:0 0 0 11px #ffc83d,0 12px 28px #0007}}
+#fire.tri{background:#8a3df0;box-shadow:0 7px 0 #5a1fae,0 14px 30px #0008}#fire.bomb{background:#23160f;box-shadow:0 0 0 6px #ff8a3d,0 12px 28px #0007;animation:fuse .5s infinite alternate}@keyframes fuse{to{box-shadow:0 0 0 11px #ffc83d,0 12px 28px #0007}}
 #fire svg{width:62px}
 #ammo{position:absolute;bottom:15px;display:flex;gap:4px}#ammo i{width:11px;height:11px;border-radius:3px;background:#fff3}#ammo i.on{background:#fff}
 #turbo{right:calc(162px + var(--r));bottom:calc(18px + var(--b));width:80px;height:80px;background:conic-gradient(var(--gold) calc(var(--k,1)*360deg),#7a6a3a 0);color:var(--ink);box-shadow:0 5px 0 #a87a10,0 10px 24px #0007}
@@ -141,6 +141,6 @@ h2{margin:0;font-size:34px;line-height:1.05}
 
 <section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="main.js?v=130135"></script>
+<script type="module" src="main.js?v=130220"></script>
 </body>
 </html>
