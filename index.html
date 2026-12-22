@@ -51,6 +51,8 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #pop{position:absolute;left:0;right:0;top:22%;text-align:center;display:grid;gap:2px;justify-items:center}
 #pop div{font:400 40px/1.05 Lilita,sans-serif;text-shadow:0 3px 0 #0a1036,0 0 18px #0a1036;animation:pop 1.5s forwards;grid-area:1/1}
 #pop small{display:block;font:700 17px Figtree,sans-serif}
+#hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(closest-side,#0000 55%,#ff2a3acc)}#hurt.bump{animation:hurt .7s}@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+#score{transform-origin:left top}#score.bump{animation:hit .35s}@keyframes hit{30%{transform:scale(1.35)}}
 @keyframes pop{0%{transform:scale(.4);opacity:0}12%{transform:scale(1.15);opacity:1}22%{transform:scale(1)}75%{opacity:1}100%{transform:translateY(-50px);opacity:0}}
 #tip{position:absolute;left:50%;top:calc(84px + var(--t));transform:translateX(-50%);width:min(340px,84vw);text-align:center;font-size:18px;background:#0c1338cc;border-radius:16px;padding:12px 18px;transition:opacity .5s}
 .pad{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;display:grid;place-items:center}
@@ -133,6 +135,7 @@ h2{margin:0;font-size:34px;line-height:1.05}
 
 <section id="hud" hidden>
   <div class="top"><div><div class="num" id="score">0</div><div class="sub" id="rank"></div></div><div class="num" id="time"></div></div>
+  <div id="hurt"></div>
   <div id="pop"></div>
   <div id="tip"></div>
   <button class="quiet" id="back" hidden>Zum Beamer</button>
@@ -153,6 +156,6 @@ h2{margin:0;font-size:34px;line-height:1.05}
 
 <section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div class="big" id="mine"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="main.js?v=132440"></script>
+<script type="module" src="r/261222132756/main.js"></script>
 </body>
 </html>

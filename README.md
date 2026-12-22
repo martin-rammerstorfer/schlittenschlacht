@@ -12,13 +12,13 @@ Handy: links wischen zum Lenken, roter Knopf wirft. Laptop: Pfeiltasten, Leertas
 
 ## Technik
 
+Jede Version liegt in `r/<Zeitstempel>/`, der QR-Code führt zur Version des Beamers. So stört ein Update keine laufende Runde.
+
 - `sim.js`: Spielregeln, Dorfkarte und Bots. Läuft nur beim Gastgeber (Beamer-Tab).
-- `world.js`: 3D-Welt mit Three.js. `main.js`: Oberfläche und Steuerung. `audio.js`: Töne.
-- `net.js`: verbindet Handys und Gastgeber über öffentliche MQTT-Vermittler. Kein eigener Server nötig.
+- `world.js`: 3D-Welt mit Three.js. `main.js`: Oberfläche und Steuerung. `audio.js`: Töne und Musik.
+- `net.js`: verbindet Handys und Gastgeber über Firebase, sonst direkt per WebRTC oder über öffentliche MQTT-Vermittler.
 
 Der Beamer-Tab muss offen bleiben, solange gespielt wird.
-
-Fremde Teile: Three.js (MIT), qrcode-generator (MIT), Schriften Lilita One und Figtree (OFL).
 
 ## Quellen
 
