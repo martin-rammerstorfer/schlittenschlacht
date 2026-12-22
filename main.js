@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=125201';
-import { World, SKINS, skinPictures } from './world.js?v=125201';
-import { hostNet, guestNet } from './net.js?v=125201';
-import * as snd from './audio.js?v=125201';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=125632';
+import { World, SKINS, skinPictures } from './world.js?v=125632';
+import { hostNet, guestNet } from './net.js?v=125632';
+import * as snd from './audio.js?v=125632';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
@@ -18,7 +18,7 @@ const now = () => performance.now() / 1000, DELAY = .2;
 function receive(m) {
   if (m.t === 'r') { const ids = new Set(); for (const [n, nm, col, bot, c, sk] of m.r) { ids.add(n); G.roster.set(n, { n, name: nm, col, bot, skin: sk | 0 }); if (c === cid) meN = n } for (const n of [...G.roster.keys()]) if (!ids.has(n)) { G.roster.delete(n); G.buf.delete(n); world.drop(n); if (n === meN) meN = 0 } if (host) drawWho(); return }
   if (m.t !== 's') return; const t = m.n / 1000, o = now() - t; if (G.off === null || Math.abs(o - G.off) > 3) G.off = o; G.off = Math.min(G.off + .0008, o);
-  G.gold = m.g; G.open = [...m.h].map(Number); G.cookies = m.k; G.left = m.l; const was = G.end; G.end = m.ph; G.list = m.p;
+  world.setTime(m.tz | 0); G.gold = m.g; G.open = [...m.h].map(Number); G.cookies = m.k; G.left = m.l; const was = G.end; G.end = m.ph; G.list = m.p;
   for (const p of m.p) {
     const b = G.buf.get(p[0]) || []; b.push({ t, x: p[1] / 100, z: p[2] / 100, w: p[3] / 100, f: p[5], ep: p[6] }); if (b.length > 12) b.shift(); G.buf.set(p[0], b);
     if (p[0] === meN) { me.score = p[4]; me.spin = !!(p[5] & 1); me.boost = !!(p[5] & 2); me.prot = !!(p[5] & 4); me.shield = !!(p[5] & 8); me.bomb = !!(p[5] & 16); if (now() - me.cd > .5 || p[7] < me.gifts) me.gifts = p[7]; me.streak = p[8]; if (me.ep !== p[6]) { me.ep = p[6]; me.x = p[1] / 100; me.z = p[2] / 100; me.yaw = p[3] / 100 } }
@@ -95,9 +95,24 @@ function step(dt) {
     let bi = -1, bd = 1e9; MAP.houses.forEach((h, i) => { if (!G.open[i] && G.gold !== i) return; const d = Math.hypot(h.cx - me.x, h.cz - me.z) * (G.gold === i ? .3 : 1) + Math.abs(angDiff(Math.atan2(h.cx - me.x, h.cz - me.z), me.yaw)) * 6; if (d < bd) { bd = d; bi = i } }); const ar = world.arrow; ar.visible = bi >= 0 && !g && !G.end; if (ar.visible) { const h = MAP.houses[bi], a = Math.atan2(h.cx - me.x, h.cz - me.z); ar.position.set(me.x, y + 5.8 + Math.sin(now() * 6) * .15, me.z); ar.rotation.y = a; ar.scale.setScalar(1.35) }
   } else {
     world.mark.visible = world.arrow.visible = false; world.rush(0, dt); orbit += dt * .055; chaseT -= dt; if (chaseT < 0) { chaseT = chase || lobby ? 14 : 9; const top = [...G.list].sort((a, b) => b[4] - a[4]).slice(0, 4); chase = chase || lobby || !top.length ? null : top[Math.floor(Math.random() * top.length)][0] }
-    const q = chase && shown.get(chase); let p, l; if (q) { const y = flyY(q.x, q.z), s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 118, 46 + Math.sin(orbit * 1.7) * 9, Math.cos(orbit) * 84); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
+    if (view.n && !G.roster.has(view.n)) auto();
+    if (view.free && watching()) { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), v = dt * (18 + view.d * .7), s = Math.sin(view.a), c = Math.cos(view.a); view.x = clamp(view.x + (-s * f + c * r) * v, -140, 140); view.z = clamp(view.z + (-c * f - s * r) * v, -95, 95) }
+    const own = watching() && (view.free || view.n), q = own ? view.n && shown.get(view.n) : chase && shown.get(chase); let p, l; if (own && (q || view.free)) { const x = q ? q.x : view.x, z = q ? q.z : view.z, y = q ? flyY(x, z) + 1 : ground(x, z) + 6, a = q ? q.yaw + Math.PI + view.a : view.a, h = Math.cos(view.up) * view.d; l = new THREE.Vector3(x, y, z); p = new THREE.Vector3(x + Math.sin(a) * h, y + Math.sin(view.up) * view.d, z + Math.cos(a) * h) } else if (q) { const y = flyY(q.x, q.z), s = Math.sin(q.yaw), c = Math.cos(q.yaw); p = new THREE.Vector3(q.x - s * 13, y + 7, q.z - c * 13); l = new THREE.Vector3(q.x + s * 6, y - 1, q.z + c * 6) } else { p = new THREE.Vector3(Math.sin(orbit) * 118, 46 + Math.sin(orbit * 1.7) * 9, Math.cos(orbit) * 84); l = new THREE.Vector3(0, 6, 0) } const k = 1 - Math.exp(-dt * (own ? 9 : q ? 2.6 : 1.1)); camP.lerp(p, k); camL.lerp(l, k); cam.position.copy(camP); cam.lookAt(camL);
   }
   if (!$('join').hidden) world.stageFrame(dt, $('stage').getBoundingClientRect()); else world.frame(dt, G); if ((hudT -= dt) < 0) { hudT = .15; hud() }
+}
+/* ---------- Zuschauen am Beamer: Name antippen folgt, Pfeile wechseln, Ziehen und Mausrad bewegen, Esc zurück ---------- */
+let tod = 0; const view = { n: 0, free: false, a: 0, up: .5, d: 15, x: 0, z: 0 }, follow = n => Object.assign(view, { n, free: false, a: 0, up: .5, d: 15 }), auto = () => { view.n = 0; view.free = false; chaseT = 0 }, watching = () => host && !playing && !lobby && $('join').hidden && !G.end;
+$('tod').onclick = () => { tod = (tod + 1) % 3; $('tod').textContent = ['Nacht', 'Mitternacht', 'Tag'][tod] };
+$('board').addEventListener('pointerdown', e => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) view.n === n ? auto() : follow(n) });
+function loosen() { if (view.n || view.free) return; const dx = camP.x - camL.x, dz = camP.z - camL.z; Object.assign(view, { free: true, x: camL.x, z: camL.z, a: Math.atan2(dx, dz), d: clamp(camP.distanceTo(camL), 14, 150), up: clamp(Math.atan2(camP.y - camL.y, Math.hypot(dx, dz)), .15, 1.4) }) }
+{
+  let id = null, x = 0, y = 0; const c = $('c');
+  c.addEventListener('pointerdown', e => { if (!watching()) return; id = e.pointerId; x = e.clientX; y = e.clientY; c.setPointerCapture(id) });
+  c.addEventListener('pointermove', e => { if (e.pointerId !== id || !watching()) return; const dx = e.clientX - x, dy = e.clientY - y; if (!view.n && !view.free && Math.hypot(dx, dy) < 6) return; loosen(); view.a -= dx * .006; view.up = clamp(view.up + dy * .005, .12, 1.45); x = e.clientX; y = e.clientY });
+  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { if (e.pointerId === id) id = null });
+  c.addEventListener('wheel', e => { if (!watching()) return; loosen(); view.d = clamp(view.d * Math.exp(e.deltaY * .0011), 8, 170) }, { passive: true });
+  addEventListener('keydown', e => { if (!watching()) return; if (e.key === 'Escape') return auto(); const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!s) return; e.preventDefault(); const l = [...G.list].sort((a, b) => b[4] - a[4]).map(p => p[0]); if (l.length) follow(l[(l.indexOf(view.n) + s + l.length + (view.n || s > 0 ? 0 : 1)) % l.length]) });
 }
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let lastLeft = 0;
@@ -105,7 +120,7 @@ function hud() {
   const sorted = [...G.list].sort((a, b) => b[4] - a[4]);
   if (playing) { $('score').textContent = me.score; const r = sorted.findIndex(p => p[0] === meN) + 1; $('rank').textContent = r ? `Platz ${r} von ${sorted.length}` : ''; $('time').textContent = lobby ? '' : mmss(G.left); [...$('ammo').children].forEach((e, i) => e.className = i < me.gifts ? 'on' : ''); $('fire').classList.toggle('empty', me.gifts < 1); $('fire').classList.toggle('bomb', !!me.bomb); $('turbo').style.setProperty('--k', clamp(1 - (me.turboCd - now()) / CD.turbo, 0, 1)) }
   if (!G.end && G.left <= 10 && G.left !== lastLeft && G.left > 0 && !lobby) snd.play('tick', .7); lastLeft = G.left;
-  if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) $('board').replaceChildren(...sorted.slice(0, 10).map((p, i) => { const r = G.roster.get(p[0]), d = document.createElement('div'), n = document.createElement('span'), im = new Image(), b = document.createElement('b'), s = document.createElement('span'); n.textContent = i + 1; im.src = pics[r?.skin || 0]; im.alt = ''; b.textContent = r?.name || ''; s.textContent = p[4]; d.append(n, im, b, s); return d })) }
+  if (host && !playing) { $('clock').textContent = lobby ? '' : mmss(G.left); $('board').hidden = lobby; if (!lobby) $('board').replaceChildren(...sorted.slice(0, 10).map((p, i) => { const r = G.roster.get(p[0]), d = document.createElement('div'), n = document.createElement('span'), im = new Image(), b = document.createElement('b'), s = document.createElement('span'); n.textContent = i + 1; im.src = pics[r?.skin || 0]; im.alt = ''; b.textContent = r?.name || ''; s.textContent = p[4]; d.dataset.n = p[0]; d.className = view.n === p[0] ? 'on' : ''; d.append(n, im, b, s); return d })) }
   if (G.end) $('endS').textContent = `Nächste Runde in ${G.left} Sekunden`;
 }
 function showEnd(w) { if (!w) return; show('end'); show('hud', false); $('endT').textContent = `${w[0]?.[1] || ''} gewinnt!`; const o = [1, 0, 2].filter(i => w[i]); $('podium').replaceChildren(...o.map(i => { const d = document.createElement('div'), im = new Image(), p = document.createElement('p'); im.src = pics[w[i][5] || 0]; im.alt = ''; p.textContent = w[i][2]; p.style.setProperty('--c', ['#ffc83d', '#dfe6f7', '#e8a26a'][i]); p.style.setProperty('--h', ['26vh', '18vh', '13vh'][i]); d.append(document.createTextNode(w[i][1]), im, p); return d })); snd.play('win', .8); setTimeout(() => snd.play('hoho', 1), 700); setTimeout(() => snd.play('hoho', 1), 2300) }
@@ -118,7 +133,7 @@ function openHost() {
   const base = location.href.split('#')[0].replace(/index\.html$/, ''), ver = new URL(import.meta.url).search, url = base.split('?')[0] + (params.get('broker') || params.get('peer') ? location.search : ver) + '#' + room; $('qrCode').textContent = room; $('qrUrl').textContent = base.replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/\?.*/, '');
   if (preview) show('qr', false); else { const q = qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), c = $('qr').firstElementChild, s = 10; c.width = c.height = (n + 2) * s; const x = c.getContext('2d'); x.fillStyle = '#f6f9ff'; x.fillRect(0, 0, c.width, c.width); x.fillStyle = '#16204f'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect((j + 1) * s, (i + 1) * s, s, s) }
   net = preview ? { send() { }, count: () => 1 } : hostNet(room, m => server.msg(m), k => { const s = $('link'); clearTimeout(s.t); if (k.length) s.textContent = ''; else s.t = setTimeout(() => s.textContent = 'Keine Verbindung', 9000) });
-  let prev = now(), acc = 0, sn = 0, ro = 0; const tick = () => { const t = now(); acc = Math.min(.5, acc + t - prev); prev = t; while (acc >= 1 / 30) { server.step(1 / 30); acc -= 1 / 30; sn++; ro++; if (sn >= 3) { sn = 0; const m = server.snap(); m.lb = lobby ? 1 : 0; if (server.dirty || ro > 40) { ro = 0; server.dirty = false; const r = server.roster(); receive(r); net.send(r) } receive(m); net.send(m) } } };
+  let prev = now(), acc = 0, sn = 0, ro = 0; const tick = () => { const t = now(); acc = Math.min(.5, acc + t - prev); prev = t; while (acc >= 1 / 30) { server.step(1 / 30); acc -= 1 / 30; sn++; ro++; if (sn >= 3) { sn = 0; const m = server.snap(); m.lb = lobby ? 1 : 0; m.tz = tod; if (server.dirty || ro > 40) { ro = 0; server.dirty = false; const r = server.roster(); receive(r); net.send(r) } receive(m); net.send(m) } } };
   try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))); w.onmessage = tick; w.onerror = () => setInterval(tick, 33) } catch { setInterval(tick, 33) }
 }
 function begin() { lobby = false; $('beamer').classList.remove('lobby'); show('lobby', false); server.phase = 'end'; server.end = 0; server.t += .01; camL.set(0, 6, 0) }
@@ -143,7 +158,6 @@ $('go').onclick = enter; $('name').onkeydown = e => { if (e.key === 'Enter') ent
 $('codeForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.trim(); if (/^\d{4}$/.test(c)) { location.hash = c; show('start', false); snd.unlock(); openGuest(c) } else $('code').focus() };
 $('mePlay').onclick = () => { show('beamer', false); openJoin() }; $('back').onclick = () => { playing = wantPlay = false; server.msg({ t: 'q', c: cid }); show('hud', false); show('beamer') }; $('snd').onclick = () => { snd.unlock(); $('snd').textContent = snd.toggle() ? 'Ton aus' : 'Ton an' }; $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { }); addEventListener('hashchange', () => { if (!host && location.hash.slice(1) !== hash && !net) location.reload() });
 
-for (const h of document.querySelectorAll('h1')) { const t = h.textContent; h.setAttribute('aria-label', t); h.replaceChildren(...[...t].map((c, i) => { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--i', i); s.ariaHidden = 'true'; return s })) }
 world = new World($('c'), !touch); pics = skinPictures(); fillSkins(); document.fonts?.load('20px Lilita');
 window.__g = { G, me, world, step, server: () => server };
 if (/^\d{4}$/.test(hash)) openGuest(hash); else if (preview) { openHost(); openJoin() } else show('start');

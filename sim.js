@@ -13,7 +13,7 @@ export const MAP = (() => {
   const r = rng(2412), m = { houses: [], trees: [], stalls: [], lamps: [], snowmen: [], pillars: [], tower: null, wheel: null, rink: null }, used = [];
   const free = (x, z, d) => used.every(u => Math.hypot(u.x - x, u.z - z) > u.r + d), use = (x, z, rad) => used.push({ x, z, r: rad });
   const cols = ['#a8452f', '#d9a441', '#3f7f8d', '#a3425f', '#c96f3b', '#4f8a5e', '#b8513c', '#6f60a0', '#d08a3e'];
-  use(0, 0, 5); m.pillars.push({ x: 0, z: 0, r: 2.2, h: 17 });
+  use(0, 0, 8); m.pillars.push({ x: 0, z: 0, r: 4, h: 30 });
   const ta = .9, tx = Math.sin(ta) * 29, tz = Math.cos(ta) * 29; m.tower = { x: tx, z: tz, a: ta + Math.PI, y: ground(tx, tz) }; use(tx, tz, 7); m.pillars.push({ x: tx, z: tz, r: 3, h: 24 });
   const house = (a, d, dir) => { const x = Math.sin(a) * d, z = Math.cos(a) * d; if (!free(x, z, 5)) return; const i = m.houses.length, hw = 3.4 + r() * 1.1, hd = 3 + r() * .8, wall = r() < .35 ? 5.6 + r() * .9 : 3.1 + r() * .9, roof = 2.6 + r() * .8, w = (dir ?? a + Math.PI) + (r() - .5) * .4, y = ground(x, z); use(x, z, 5);
     const lx = hw * .5 * (r() < .5 ? -1 : 1), cx = x + lx * Math.cos(w), cz = z - lx * Math.sin(w); m.houses.push({ i, x, z, y, hw, hd, wall, roof, a: w, col: cols[i % cols.length], lx, cx, cz, cy: y + wall + roof + 1.5 }) };
