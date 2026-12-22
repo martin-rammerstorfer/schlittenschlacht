@@ -1,9 +1,9 @@
 // Oberfläche, Steuerung und Ablauf.
 import * as THREE from 'three';
-import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=130916';
-import { World, SKINS, skinPictures } from './world.js?v=130916';
-import { hostNet, guestNet } from './net.js?v=130916';
-import * as snd from './audio.js?v=130916';
+import { Server, MAP, rim, SPEED, TURBO, FLING, FLOW, LOW, HIGH, BOUNCE, crash, SACK, CD, SKINS as NSKIN, resolve, flyY, ground, lob, flight, angDiff, clamp } from './sim.js?v=131214';
+import { World, SKINS, skinPictures } from './world.js?v=131214';
+import { hostNet, guestNet } from './net.js?v=131214';
+import * as snd from './audio.js?v=131214';
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on, store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v) } catch { } };
 const preview = /claude|usercontent/.test(location.hostname), touch = matchMedia('(pointer:coarse)').matches, hash = location.hash.slice(1);
@@ -52,7 +52,7 @@ function feed(t) { if (!host || playing) return; const d = document.createElemen
 const keys = {};
 function drive(dt) {
   const t = now(), x = clamp((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + me.stickX, -1, 1), climb = me.spin ? 0 : clamp((keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0) + (me.stickY || 0), -1, 1), turbo = !me.slow && (me.turbo > t || me.boost);
-  const want = me.spin ? 3.5 : me.slow ? 5.5 : G.end ? 5 : turbo ? TURBO : SPEED - me.hv * .35; me.hv += (climb * 10 - me.hv) * Math.min(1, dt * 5); me.h = clamp(me.h + me.hv * dt, LOW, HIGH); if (me.h <= LOW && me.hv < 0 || me.h >= HIGH && me.hv > 0) me.hv *= Math.exp(-dt * 12); me.v += (want - me.v) * Math.min(1, dt * (turbo || me.slow ? 5 : 2.2)); me.lift = (me.lift || 0) + ((((turbo ? 1.6 : 0) + me.hv * .34) - Math.abs(me.turn || 0) * .7) - (me.lift || 0)) * Math.min(1, dt * 2.6); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 6.5); me.yaw -= me.turn * 2.15 * dt;
+  const want = me.spin ? 3.5 : me.slow ? 5.5 : G.end ? 5 : turbo ? TURBO : SPEED - me.hv * .35; me.hv += (climb * 10 - me.hv) * Math.min(1, dt * 5); me.h = clamp(me.h + me.hv * dt, LOW, HIGH); if (me.h <= LOW && me.hv < 0 || me.h >= HIGH && me.hv > 0) me.hv *= Math.exp(-dt * 12); me.v += (want - me.v) * Math.min(1, dt * (turbo || me.slow ? 5 : 2.2)); me.lift = (me.lift || 0) + ((((turbo ? 1.6 : 0) + me.hv * .34) - Math.abs(me.turn || 0) * .7) - (me.lift || 0)) * Math.min(1, dt * 2.6); me.turn = (me.turn || 0) + ((me.spin ? 0 : x) - (me.turn || 0)) * Math.min(1, dt * 6.5); me.yaw -= me.turn * 2.45 * dt;
   me.x += Math.sin(me.yaw) * me.v * dt; me.z += Math.cos(me.yaw) * me.v * dt; if (me.kx || me.kz) { me.x += me.kx * dt; me.z += me.kz * dt; const f = Math.exp(-FLOW * dt); me.kx *= f; me.kz *= f; if (Math.hypot(me.kx, me.kz) < 1) me.kx = me.kz = 0 } if (!me.spin && t > (me.bumpCd || 0)) { const n = crash(me.x, flyY(me.x, me.z) + me.h, me.z); if (n) { const hx = Math.sin(me.yaw), hz = Math.cos(me.yaw), q = Math.min(0, hx * n[0] + hz * n[1]); me.kx = n[0] * BOUNCE; me.kz = n[1] * BOUNCE; me.re = Math.atan2(hx - 2 * q * n[0], hz - 2 * q * n[1]); me.bumpCd = t + .8; me.v = 4; me.turbo = 0; me.acts.push(['b']); thud(meN, 1); world.shake = .35; navigator.vibrate?.(70) } } if (me.bumpCd > t) me.yaw += angDiff(me.re, me.yaw) * Math.min(1, dt * 5);
   const ox = me.x, oz = me.z; resolve(me);
   if (rim(me.x, me.z) > .97) { const d = angDiff(Math.atan2(-me.x, -me.z), me.yaw); if (Math.abs(d) > 1) me.yaw += Math.sign(d) * dt * 2.2 } else if (Math.hypot(ox - me.x, oz - me.z) > .001) me.yaw += dt * 1.6 * (x < 0 ? 1 : -1);
@@ -60,15 +60,15 @@ function drive(dt) {
   if (t - me.sent > .07 && meN) { me.sent = t; send({ t: 'i', c: cid, ep: me.ep, x: +me.x.toFixed(2), z: +me.z.toFixed(2), w: +(me.yaw % 6.2832).toFixed(3), y: +me.h.toFixed(1), a: me.acts.splice(0) }) }
 }
 function target() {
-  let best = null, bs = 1e9; const lag = .22;
-  for (const p of G.list) { if (p[0] === meN || p[5] & 5) continue; const q = shown.get(p[0]); if (!q) continue; const d = Math.hypot(q.x - me.x, q.z - me.z), a = Math.abs(angDiff(Math.atan2(q.x - me.x, q.z - me.z), me.yaw)); if (d < 22 && a < (touch ? .5 : .36) && d + a * 14 < bs) { bs = d + a * 14; const T = flight(d) + lag; best = { x: q.x + q.vx * T, y: flyY(q.x, q.z) + q.h + .7, z: q.z + q.vz * T, d, foe: 1, mx: q.x, my: flyY(q.x, q.z) + q.h + 1.4, mz: q.z } } }
-  if (best) return best;
+  let best = null, bs = 1e9, near = false; const lag = .22;
+  for (const p of G.list) { if (p[0] === meN || p[5] & 5) continue; const q = shown.get(p[0]); if (!q) continue; const d = Math.hypot(q.x - me.x, q.z - me.z), a = Math.abs(angDiff(Math.atan2(q.x - me.x, q.z - me.z), me.yaw)); if (d < 30 && a < (touch ? .7 : .52) && d + a * 14 < bs) { bs = d + a * 14; near = a < .28; const T = flight(d) + lag; best = { x: q.x + q.vx * T, y: flyY(q.x, q.z) + q.h + .7, z: q.z + q.vz * T, d, foe: 1, n: p[0], mx: q.x, my: flyY(q.x, q.z) + q.h + 1.4, mz: q.z } } }
+  if (best && near) return best;
   MAP.houses.forEach((h, i) => { if (!G.open[i]) return; const d = Math.hypot(h.cx - me.x, h.cz - me.z), a = Math.abs(angDiff(Math.atan2(h.cx - me.x, h.cz - me.z), me.yaw)); if (d > 28 || a > .95 && d > 4) return; const s = d + a * 16 - (G.gold === i ? 12 : 0); if (s < bs) { bs = s; best = { x: h.cx, y: h.cy, z: h.cz, d, gold: G.gold === i, mx: h.cx, my: h.cy + .6, mz: h.cz } } }); return best;
 }
 function shoot() {
   const t = now(); if (t < me.cd || me.spin || G.end || me.gifts < 1) return; me.cd = t + CD.a; me.gifts--; const f = { x: me.x, y: flyY(me.x, me.z) + me.h + .6, z: me.z }, g = me.tg; let v;
   if (g) { const e = Math.max(0, g.d - 16) * (touch ? .02 : .045), r = () => (Math.random() - .5) * 2 * e; v = lob(f, { x: g.x + (g.foe ? 0 : r()), y: g.y, z: g.z + (g.foe ? 0 : r()) }, flight(g.d)) } else v = [Math.sin(me.yaw) * 18, 3, Math.cos(me.yaw) * 18];
-  me.pend.push(world.shot({ id: 0, o: meN, bomb: me.bomb, skin, ...f, vx: v[0], vy: v[1], vz: v[2] })); if (me.pend.length > 6) me.pend.shift(); world.act(meN, 'throw'); me.bomb = false; me.acts.push(['a', ...v.map(a => +a.toFixed(2))]); me.sent = 0; snd.play('throw', 1); $('fire').classList.add('on'); setTimeout(() => $('fire').classList.remove('on'), 90); if ($('tip').dataset.on) $('tip').dataset.n = +($('tip').dataset.n || 0) + 1;
+  me.pend.push(world.shot({ id: 0, o: meN, bomb: me.bomb, skin, ...f, vx: v[0], vy: v[1], vz: v[2] })); if (me.pend.length > 6) me.pend.shift(); world.act(meN, 'throw'); me.bomb = false; me.acts.push(['a', ...v.map(a => +a.toFixed(2)), g?.foe ? g.n : 0]); me.sent = 0; snd.play('throw', 1); $('fire').classList.add('on'); setTimeout(() => $('fire').classList.remove('on'), 90); if ($('tip').dataset.on) $('tip').dataset.n = +($('tip').dataset.n || 0) + 1;
 }
 function turbo() { const t = now(); if (t < me.turboCd || me.spin || G.end || !playing) return; me.turboCd = t + CD.turbo; me.turbo = t + 1.8; me.acts.push(['t']); snd.play('turbo', 1); snd.play('hoho', .9) }
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (!e.repeat) { keys[e.code] = 1; if (/Shift|KeyE/.test(e.code)) turbo() } if (playing && /Arrow|Space/.test(e.code)) e.preventDefault() });
