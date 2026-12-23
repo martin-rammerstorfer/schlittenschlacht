@@ -97,15 +97,17 @@ h2{margin:0;font-size:34px;line-height:1.05}
 #who{display:flex;flex-wrap:wrap;gap:1vh;font-size:2.4vh}#who span{background:#0c1338b0;border-radius:1vh;padding:.4vh 1.4vh}
 #feed{position:absolute;left:0;right:0;bottom:calc(2.4vh + 62px);display:grid;justify-items:center;gap:.6vh;font-size:2.5vh;text-shadow:0 2px 6px #0a1036}
 #feed div{background:#0c1338a0;border-radius:1vh;padding:.3vh 1.6vh}
-#tod{position:absolute;left:2vw;top:2.4vh;display:flex;align-items:center;gap:.4em;font-size:clamp(20px,3.6vh,34px);padding:.45em .85em .45em .6em;border-radius:99px;background:#33439c;color:#ffe9a8;box-shadow:0 .16em 0 #1a2560,0 10px 24px #0006}#tod:hover{background:#3f51b5}#tod:active{transform:translateY(.1em)}#tod.late{background:#10173f;color:#dfe6ff;box-shadow:0 .16em 0 #060a20,0 10px 24px #0006}#tod svg{width:1.35em}#tod:not(.late) .st{display:none}#beamer.lobby #tod{left:auto;right:2vw}
+#opts{position:absolute;left:2vw;top:2.4vh;display:flex;flex-direction:column;align-items:flex-start;gap:10px}#beamer.lobby #opts{left:auto;right:2vw;align-items:flex-end}
+#bots{display:flex;align-items:center;gap:.35em;font-size:clamp(17px,2.8vh,27px);padding:.2em;border-radius:99px;background:#0c1338b8;font-family:Lilita;font-weight:400}#bots span{min-width:3.9em;text-align:center}#bots b{font-weight:400;color:var(--gold)}#bots button{width:44px;height:44px;border-radius:99px;background:#33439c;font-size:1.3em;line-height:1;padding:0}#bots button:hover{background:#3f51b5}#bots button:disabled{opacity:.35}
+#tod{display:flex;align-items:center;gap:.4em;font-size:clamp(20px,3.6vh,34px);padding:.45em .85em .45em .6em;border-radius:99px;background:#33439c;color:#ffe9a8;box-shadow:0 .16em 0 #1a2560,0 10px 24px #0006}#tod:hover{background:#3f51b5}#tod:active{transform:translateY(.1em)}#tod.late{background:#10173f;color:#dfe6ff;box-shadow:0 .16em 0 #060a20,0 10px 24px #0006}#tod svg{width:1.35em}#tod:not(.late) .st{display:none}
 #tools{position:absolute;right:2vw;bottom:2.4vh;display:flex;gap:8px}
 @media(orientation:portrait){#beamer.lobby #qr{left:50%;top:auto;bottom:calc(2.4vh + 64px);transform:translateX(-50%);width:min(66vw,34vh);font-size:16px;padding:14px}#beamer.lobby #qr .big{font-size:40px}#lobby{left:5vw;right:5vw;top:4vh;transform:none;justify-items:center;text-align:center;gap:14px}#lobby h1{font-size:12vw}#lobby p{font-size:18px}#beamer.lobby::before{background:#0d1440a8}#board{top:calc(4vh + 11vw);width:min(80vw,360px);left:50%;right:auto;transform:translateX(-50%)}#qr{bottom:calc(2.4vh + 60px);width:min(34vw,24vh);font-size:12px;padding:10px}#qr .big{font-size:26px}#feed{display:none}#tools{left:2vw;justify-content:center}}
-@media(orientation:portrait){#tod,#beamer.lobby #tod{left:auto;right:2vw;top:auto;bottom:calc(2.4vh + 64px)}}
-@media(max-width:560px){#todT{display:none}#tod{padding:.45em}}
+@media(orientation:portrait){#opts,#beamer.lobby #opts{left:auto;right:2vw;top:auto;bottom:calc(2.4vh + 64px);align-items:flex-end}#beamer.lobby #qr{width:min(58vw,34vh)}}
+@media(max-width:560px),(orientation:portrait){#todT{display:none}#tod{padding:.45em}#opts,#beamer.lobby #opts{align-items:center}#bots{flex-direction:column-reverse;font-size:15px}#bots span{min-width:0;display:grid}#bots b{font-size:22px}}
 @media(max-width:900px){#tools .quiet{padding:9px 11px;font-size:15px}}
 @media(max-height:520px){#lobby .main{padding:10px 24px;font-size:20px}}
 #end{background:#0d1440c4}#end.sky{background:none;justify-content:space-between;pointer-events:none;padding-block:3vh 3vh}#end.sky #podium,#mine:empty{display:none}#end.sky h2{font-size:min(9vh,8vw);text-shadow:0 4px 0 var(--red),0 10px 30px #000a;animation:pop2 .6s}#end.sky #endS{font-size:2.8vh;background:#0c1338c4;border-radius:99px;padding:.3em 1em}@keyframes pop2{0%{transform:scale(.2)}70%{transform:scale(1.12)}}#mine{font-size:28px;color:var(--gold)}#end.sky #mine{margin-top:auto;margin-bottom:6px;text-shadow:0 2px 10px #000c}#podium div:nth-child(2) img{animation:dance .5s infinite alternate ease-in-out}@keyframes dance{0%{transform:rotate(-7deg)}100%{transform:rotate(7deg) translateY(-8%)}}
-#beamer.pod #qr,#beamer.pod #tools,#beamer.pod #clock,#beamer.pod #feed,#beamer.pod #tod{visibility:hidden}
+#beamer.pod #qr,#beamer.pod #tools,#beamer.pod #clock,#beamer.pod #feed,#beamer.pod #opts{visibility:hidden}
 #podium{display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,2vw,24px);width:min(860px,100%,112vh)}
 #podium div{flex:1;font-size:clamp(14px,2.4vw,24px);overflow-wrap:anywhere}#podium img{width:100%;display:block}
 #podium p{margin:0;background:var(--c);color:var(--ink);border-radius:14px 14px 0 0;padding:10px 6px;height:var(--h);font-family:Lilita;font-weight:400;font-size:clamp(20px,3.4vw,38px)}
@@ -145,7 +147,7 @@ h2{margin:0;font-size:34px;line-height:1.05}
 </section>
 
 <section id="beamer" hidden>
-  <button id="tod" aria-label="Tageszeit umschalten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.500A9 9 0 0 1 9.500 3.500 9 9 0 1 0 20.500 14.500z"/><path class="st" d="m17 3 .8 2.200L20 6l-2.200.8L17 9l-.8-2.200L14 6l2.200-.8z"/></svg><span id="todT">Abend</span></button>
+  <div id="opts"><button id="tod" aria-label="Tageszeit umschalten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.500A9 9 0 0 1 9.500 3.500 9 9 0 1 0 20.500 14.500z"/><path class="st" d="m17 3 .8 2.200L20 6l-2.200.8L17 9l-.8-2.200L14 6l2.200-.8z"/></svg><span id="todT">Abend</span></button><div id="bots"><button id="less" aria-label="Weniger Bots">−</button><span>Bots <b id="botN">5</b></span><button id="more" aria-label="Mehr Bots">+</button></div></div>
   <div id="clock" class="num"></div>
   <div id="board"></div>
   <div id="lobby"><h1>Schlittenschlacht</h1><div id="who"></div><button class="main" id="begin">Runde starten</button></div>
@@ -156,6 +158,6 @@ h2{margin:0;font-size:34px;line-height:1.05}
 
 <section id="end" class="screen" hidden><h2 id="endT"></h2><div id="podium"></div><div class="big" id="mine"></div><div id="endS"></div></section>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="r/261223090323/main.js"></script>
+<script type="module" src="r/261223090855/main.js"></script>
 </body>
 </html>
